@@ -1,0 +1,11 @@
+[Bb]in/
+[Oo]bj/
+/packages/
+/.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+riderModule.iml
+/_ReSharper.Caches/

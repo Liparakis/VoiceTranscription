@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>VoiceTranscription</RootNamespace>
+    <AssemblyName>VoiceTranscription</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Whisper.net" Version="1.9.0" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx">
+      <HintPath>C:\Users\Liparakis\.nuget\packages\bepinex.baselib\5.4.20\lib\netstandard2.0\BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SSMP">
+      <HintPath>C:\Users\Liparakis\Desktop\SSMP.VoiceChat\bin\Debug\netstandard2.1\SSMP.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SSMPVoiceChat">
+      <HintPath>C:\Users\Liparakis\Desktop\SSMP.VoiceChat\bin\Debug\netstandard2.1\SSMPVoiceChat.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Models\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
