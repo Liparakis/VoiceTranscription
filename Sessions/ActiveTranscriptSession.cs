@@ -144,6 +144,30 @@ internal sealed class ActiveTranscriptSession : IDisposable
     public ReadOnlyMemory<byte> GetAudio() => _audioBuffer.AsMemory();
 
     /// <summary>
+    /// Returns the trailing buffered PCM audio for low-latency partial inference.
+    /// </summary>
+    public ReadOnlyMemory<byte> GetTrailingAudio(int maxLengthBytes) => _audioBuffer.AsTrailingMemory(maxLengthBytes);
+
+    /// <summary>
+    /// Gets the approximate duration of buffered audio in milliseconds.
+    /// </summary>
+    public int GetBufferedAudioDurationMs()
+    {
+        if (SampleRate <= 0 || Channels <= 0)
+        {
+            return 0;
+        }
+
+        var bytesPerSecond = SampleRate * Channels * 2;
+        if (bytesPerSecond <= 0)
+        {
+            return 0;
+        }
+
+        return (int)(GetAudio().Length * 1000L / bytesPerSecond);
+    }
+
+    /// <summary>
     /// Returns a value indicating whether a new partial attempt is allowed.
     /// </summary>
     public bool CanAttemptPartial(DateTime utcNow, TimeSpan minInterval) =>

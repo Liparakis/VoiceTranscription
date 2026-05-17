@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using BepInEx.Logging;
+using VoiceTranscription.Api;
 
 namespace VoiceTranscription.Providers;
 
@@ -34,6 +35,8 @@ internal sealed class WorkerProcessHost : IDisposable
         string pipeName,
         string modelPath,
         string language,
+        TranscriptionBackend backend,
+        bool fallbackToCpu,
         int workerThreadCount,
         ManualLogSource logger)
     {
@@ -46,7 +49,7 @@ internal sealed class WorkerProcessHost : IDisposable
         var startInfo = new ProcessStartInfo
         {
             FileName = resolvedPath,
-            Arguments = BuildArguments(pipeName, modelPath, language, workerThreadCount),
+            Arguments = BuildArguments(pipeName, modelPath, language, backend, fallbackToCpu, workerThreadCount),
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(resolvedPath) ?? AppDomain.CurrentDomain.BaseDirectory,
@@ -91,6 +94,11 @@ internal sealed class WorkerProcessHost : IDisposable
 
         return builder.ToString();
     }
+
+    /// <summary>
+    /// Gets the worker process id.
+    /// </summary>
+    public int ProcessId => _process.Id;
 
     /// <inheritdoc />
     public void Dispose()
@@ -163,9 +171,15 @@ internal sealed class WorkerProcessHost : IDisposable
         return Path.GetFullPath(Path.Combine(assemblyDirectory, configuredPath));
     }
 
-    private static string BuildArguments(string pipeName, string modelPath, string language, int workerThreadCount)
+    private static string BuildArguments(
+        string pipeName,
+        string modelPath,
+        string language,
+        TranscriptionBackend backend,
+        bool fallbackToCpu,
+        int workerThreadCount)
     {
-        return $"--pipe-name {Quote(pipeName)} --model-path {Quote(modelPath)} --language {Quote(language)} --threads {workerThreadCount}";
+        return $"--pipe-name {Quote(pipeName)} --model-path {Quote(modelPath)} --language {Quote(language)} --backend {Quote(backend.ToString())} --fallback-to-cpu {fallbackToCpu.ToString().ToLowerInvariant()} --threads {workerThreadCount}";
     }
 
     private static string Quote(string value)

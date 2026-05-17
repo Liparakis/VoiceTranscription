@@ -59,4 +59,24 @@ internal sealed class ConsoleTranscriptionHarness : ITranscriptionObserver
     {
         _logger.LogWarning($"[Harness] Engine error: {eventArgs.Message}");
     }
+
+    /// <inheritdoc />
+    public void OnWorkerStatusChanged(WorkerStatusChangedEvent eventArgs)
+    {
+        var snapshot = eventArgs.Snapshot;
+        var details = $"state={snapshot.State}, model={snapshot.ActiveModelPreset}, backend={snapshot.ActualBackend}";
+        if (!string.IsNullOrWhiteSpace(snapshot.LastError))
+        {
+            _logger.LogWarning($"[Harness] Worker status changed: {details}, error={snapshot.LastError}");
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(snapshot.LastWarning))
+        {
+            _logger.LogWarning($"[Harness] Worker status changed: {details}, warning={snapshot.LastWarning}");
+            return;
+        }
+
+        _logger.LogInfo($"[Harness] Worker status changed: {details}");
+    }
 }

@@ -142,15 +142,21 @@ internal sealed class TranscriptionWorker : IDisposable
 
         if (_config.EnablePartialResults &&
             session.HasPublishedStart &&
+            frame.HasSpeech &&
             session.CanAttemptPartial(frame.ReceivedAtUtc, _partialInterval))
         {
-            session.RecordPartialAttempt(frame.ReceivedAtUtc);
-            var partialText = await _provider.TranscribePartialAsync(session.GetAudio(), session.SampleRate, session.Channels, cancellationToken).ConfigureAwait(false);
-            var normalizedPartial = TextNormalizer.Normalize(partialText);
-            var partialEvent = session.UpdatePartial(partialText ?? string.Empty, normalizedPartial, frame.ReceivedAtUtc);
-            if (partialEvent != null)
+            var bufferedAudioDurationMs = session.GetBufferedAudioDurationMs();
+            if (bufferedAudioDurationMs >= _config.PartialMinAudioMs)
             {
-                _service.PublishPartial(partialEvent, session.CreateSnapshot(isActive: true, wasDiscarded: false, endedAtUtc: null));
+                session.RecordPartialAttempt(frame.ReceivedAtUtc);
+                var partialAudio = session.GetTrailingAudio(GetPartialWindowBytes(session));
+                var partialText = await _provider.TranscribePartialAsync(partialAudio, session.SampleRate, session.Channels, cancellationToken).ConfigureAwait(false);
+                var normalizedPartial = TextNormalizer.Normalize(partialText);
+                var partialEvent = session.UpdatePartial(partialText ?? string.Empty, normalizedPartial, frame.ReceivedAtUtc);
+                if (partialEvent != null)
+                {
+                    _service.PublishPartial(partialEvent, session.CreateSnapshot(isActive: true, wasDiscarded: false, endedAtUtc: null));
+                }
             }
         }
 
@@ -171,6 +177,19 @@ internal sealed class TranscriptionWorker : IDisposable
             _config.Language,
             startedAtUtc,
             maxAudioBytes);
+    }
+
+    private int GetPartialWindowBytes(ActiveTranscriptSession session)
+    {
+        if (session.SampleRate <= 0 || session.Channels <= 0)
+        {
+            return 0;
+        }
+
+        var bytesPerSecond = session.SampleRate * session.Channels * 2;
+        var desiredBytes = bytesPerSecond * _config.PartialWindowMs / 1000;
+        // Align to full PCM16 sample boundaries so the worker never receives a truncated sample.
+        return desiredBytes - (desiredBytes % Math.Max(2 * session.Channels, 2));
     }
 
     private async Task FinalizeSessionAsync(ActiveTranscriptSession session, DateTime completedAtUtc, CancellationToken cancellationToken)

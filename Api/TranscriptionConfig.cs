@@ -12,12 +12,21 @@ public sealed class TranscriptionConfig
         bool enabled,
         bool enablePartialResults,
         string language,
+        TranscriptionModelPreset modelPreset,
         string modelPath,
         string workerExecutablePath,
+        TranscriptionBackend backend,
+        bool fallbackToCpu,
+        bool keepDownloadedModels,
+        bool deleteOldModelOnSwitch,
+        bool workerAutoRestart,
         int workerThreadCount,
         int workerStartupTimeoutMs,
+        int workerRequestTimeoutMs,
         int silenceFinalizeMs,
         int maxUtteranceMs,
+        int partialMinAudioMs,
+        int partialWindowMs,
         int partialEmitIntervalMs,
         int maxHistorySessions,
         int minSpeechFramesBeforeSession,
@@ -26,12 +35,21 @@ public sealed class TranscriptionConfig
         Enabled = enabled;
         EnablePartialResults = enablePartialResults;
         Language = language;
+        ModelPreset = modelPreset;
         ModelPath = modelPath;
         WorkerExecutablePath = workerExecutablePath;
+        Backend = backend;
+        FallbackToCpu = fallbackToCpu;
+        KeepDownloadedModels = keepDownloadedModels;
+        DeleteOldModelOnSwitch = deleteOldModelOnSwitch;
+        WorkerAutoRestart = workerAutoRestart;
         WorkerThreadCount = workerThreadCount;
         WorkerStartupTimeoutMs = workerStartupTimeoutMs;
+        WorkerRequestTimeoutMs = workerRequestTimeoutMs;
         SilenceFinalizeMs = silenceFinalizeMs;
         MaxUtteranceMs = maxUtteranceMs;
+        PartialMinAudioMs = partialMinAudioMs;
+        PartialWindowMs = partialWindowMs;
         PartialEmitIntervalMs = partialEmitIntervalMs;
         MaxHistorySessions = maxHistorySessions;
         MinSpeechFramesBeforeSession = minSpeechFramesBeforeSession;
@@ -54,6 +72,11 @@ public sealed class TranscriptionConfig
     public string Language { get; }
 
     /// <summary>
+    /// Gets the configured known model preset.
+    /// </summary>
+    public TranscriptionModelPreset ModelPreset { get; }
+
+    /// <summary>
     /// Gets the configured local model asset path.
     /// </summary>
     public string ModelPath { get; }
@@ -62,6 +85,31 @@ public sealed class TranscriptionConfig
     /// Gets the configured worker executable path.
     /// </summary>
     public string WorkerExecutablePath { get; }
+
+    /// <summary>
+    /// Gets the preferred worker backend.
+    /// </summary>
+    public TranscriptionBackend Backend { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether CPU fallback is allowed when a preferred GPU backend fails.
+    /// </summary>
+    public bool FallbackToCpu { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether downloaded models should be retained by default.
+    /// </summary>
+    public bool KeepDownloadedModels { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the previous model should be deleted automatically after switching.
+    /// </summary>
+    public bool DeleteOldModelOnSwitch { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the worker may attempt bounded auto-restart after failure.
+    /// </summary>
+    public bool WorkerAutoRestart { get; }
 
     /// <summary>
     /// Gets the maximum worker-side Whisper thread count.
@@ -74,6 +122,11 @@ public sealed class TranscriptionConfig
     public int WorkerStartupTimeoutMs { get; }
 
     /// <summary>
+    /// Gets the per-request worker timeout in milliseconds.
+    /// </summary>
+    public int WorkerRequestTimeoutMs { get; }
+
+    /// <summary>
     /// Gets the silence duration required to finalize a session.
     /// </summary>
     public int SilenceFinalizeMs { get; }
@@ -82,6 +135,16 @@ public sealed class TranscriptionConfig
     /// Gets the maximum session duration.
     /// </summary>
     public int MaxUtteranceMs { get; }
+
+    /// <summary>
+    /// Gets the minimum buffered audio duration required before attempting a partial.
+    /// </summary>
+    public int PartialMinAudioMs { get; }
+
+    /// <summary>
+    /// Gets the rolling audio window size used for partial inference.
+    /// </summary>
+    public int PartialWindowMs { get; }
 
     /// <summary>
     /// Gets the minimum time between partial updates.

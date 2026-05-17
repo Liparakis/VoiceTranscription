@@ -1,0 +1,60 @@
+using VoiceTranscription.Api;
+
+namespace VoiceTranscription.ModelManagement;
+
+/// <summary>
+/// Immutable snapshot describing one model option and its current local availability.
+/// </summary>
+internal sealed class ModelInfoSnapshot
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ModelInfoSnapshot"/> class.
+    /// </summary>
+    public ModelInfoSnapshot(
+        TranscriptionModelPreset preset,
+        string displayName,
+        string fileName,
+        string fullPath,
+        long approximateSizeBytes,
+        bool isMultilingual,
+        bool isAvailableLocally,
+        bool isActive,
+        string summary,
+        bool isRecommendedLowCost,
+        string downloadUrl)
+    {
+        Preset = preset;
+        DisplayName = displayName;
+        FileName = fileName;
+        FullPath = fullPath;
+        ApproximateSizeBytes = approximateSizeBytes;
+        IsMultilingual = isMultilingual;
+        IsAvailableLocally = isAvailableLocally;
+        IsActive = isActive;
+        Summary = summary;
+        IsRecommendedLowCost = isRecommendedLowCost;
+        DownloadUrl = downloadUrl;
+    }
+
+    public TranscriptionModelPreset Preset { get; }
+
+    public string DisplayName { get; }
+
+    public string FileName { get; }
+
+    public string FullPath { get; }
+
+    public long ApproximateSizeBytes { get; }
+
+    public bool IsMultilingual { get; }
+
+    public bool IsAvailableLocally { get; }
+
+    public bool IsActive { get; }
+
+    public string Summary { get; }
+
+    public bool IsRecommendedLowCost { get; }
+
+    public string DownloadUrl { get; }
+}

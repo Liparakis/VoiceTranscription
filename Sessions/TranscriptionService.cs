@@ -17,6 +17,7 @@ internal sealed class TranscriptionService : ITranscriptionService
     private readonly TranscriptHistoryStore _historyStore;
     private ITranscriptionObserver[] _observers = [];
     private TranscriptSessionSnapshot? _activeSession;
+    private WorkerStatusSnapshot? _workerStatus;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptionService"/> class.
@@ -40,6 +41,9 @@ internal sealed class TranscriptionService : ITranscriptionService
 
     /// <inheritdoc />
     public IReadOnlyList<TranscriptSessionSnapshot> GetRecentSessions() => _historyStore.GetSnapshot();
+
+    /// <inheritdoc />
+    public WorkerStatusSnapshot? GetWorkerStatus() => Volatile.Read(ref _workerStatus);
 
     /// <inheritdoc />
     public IDisposable Subscribe(ITranscriptionObserver observer)
@@ -125,6 +129,17 @@ internal sealed class TranscriptionService : ITranscriptionService
         var eventArgs = new TranscriptionErrorEvent(DateTime.UtcNow, message, exception);
         _logger.LogWarning(exception == null ? message : $"{message}\n{exception}");
         Dispatch(observer => observer.OnEngineError(eventArgs));
+    }
+
+    /// <summary>
+    /// Publishes one worker status change.
+    /// </summary>
+    public void PublishWorkerStatus(WorkerStatusSnapshot snapshot)
+    {
+        Volatile.Write(ref _workerStatus, snapshot);
+        IsAvailable = snapshot.State == WorkerLifecycleState.Running || snapshot.State == WorkerLifecycleState.Degraded;
+        var eventArgs = new WorkerStatusChangedEvent(snapshot);
+        Dispatch(observer => observer.OnWorkerStatusChanged(eventArgs));
     }
 
     private void Unsubscribe(ITranscriptionObserver observer)

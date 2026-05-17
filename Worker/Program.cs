@@ -12,7 +12,12 @@ internal static class Program
         try
         {
             var options = WorkerOptions.Parse(args);
-            using var transcriber = new WhisperTranscriber(options.ModelPath, options.Language, options.ThreadCount);
+            using var transcriber = WorkerRuntimeBootstrap.Create(options, out var startupWarning);
+            if (!string.IsNullOrWhiteSpace(startupWarning))
+            {
+                Console.Error.WriteLine(startupWarning);
+            }
+
             var server = new WorkerServer(options, transcriber);
             return server.Run();
         }

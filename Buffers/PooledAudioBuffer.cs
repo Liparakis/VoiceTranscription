@@ -65,6 +65,25 @@ internal sealed class PooledAudioBuffer : IDisposable
             : new ReadOnlyMemory<byte>(_buffer, 0, Length);
     }
 
+    /// <summary>
+    /// Returns the trailing portion of the buffered data.
+    /// </summary>
+    public ReadOnlyMemory<byte> AsTrailingMemory(int maxLength)
+    {
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(nameof(PooledAudioBuffer));
+        }
+
+        if (maxLength <= 0 || Length == 0)
+        {
+            return ReadOnlyMemory<byte>.Empty;
+        }
+
+        var actualLength = Math.Min(Length, maxLength);
+        return new ReadOnlyMemory<byte>(_buffer, Length - actualLength, actualLength);
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {

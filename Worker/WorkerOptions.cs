@@ -8,12 +8,14 @@ namespace VoiceTranscription.Worker;
 /// </summary>
 internal sealed class WorkerOptions
 {
-    private WorkerOptions(string pipeName, string modelPath, string language, int threadCount)
+    private WorkerOptions(string pipeName, string modelPath, string language, int threadCount, WorkerBackendPreference backEndPreference, bool fallbackToCpu)
     {
         PipeName = pipeName;
         ModelPath = modelPath;
         Language = language;
         ThreadCount = threadCount;
+        BackEndPreference = backEndPreference;
+        FallbackToCpu = fallbackToCpu;
     }
 
     /// <summary>
@@ -37,6 +39,16 @@ internal sealed class WorkerOptions
     public int ThreadCount { get; }
 
     /// <summary>
+    /// Gets the preferred backend startup mode.
+    /// </summary>
+    public WorkerBackendPreference BackEndPreference { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether CPU fallback is allowed.
+    /// </summary>
+    public bool FallbackToCpu { get; }
+
+    /// <summary>
     /// Parses the worker command line into one validated option bag.
     /// </summary>
     public static WorkerOptions Parse(string[] args)
@@ -45,6 +57,8 @@ internal sealed class WorkerOptions
         string? modelPath = null;
         string? language = null;
         var threadCount = 2;
+        var backendPreference = WorkerBackendPreference.Cpu;
+        var fallbackToCpu = true;
 
         for (var index = 0; index < args.Length; index += 2)
         {
@@ -73,6 +87,20 @@ internal sealed class WorkerOptions
                     }
 
                     break;
+                case "--backend":
+                    if (!Enum.TryParse(optionValue, ignoreCase: true, out backendPreference))
+                    {
+                        throw new ArgumentException($"Unknown worker backend '{optionValue}'.");
+                    }
+
+                    break;
+                case "--fallback-to-cpu":
+                    if (!bool.TryParse(optionValue, out fallbackToCpu))
+                    {
+                        throw new ArgumentException("The worker requires a boolean --fallback-to-cpu value.");
+                    }
+
+                    break;
                 default:
                     throw new ArgumentException($"Unknown worker argument '{optionName}'.");
             }
@@ -93,6 +121,6 @@ internal sealed class WorkerOptions
             throw new FileNotFoundException("The configured Whisper model asset does not exist.", modelPath);
         }
 
-        return new WorkerOptions(pipeName, modelPath, string.IsNullOrWhiteSpace(language) ? "en" : language, threadCount);
+        return new WorkerOptions(pipeName, modelPath, string.IsNullOrWhiteSpace(language) ? "en" : language, threadCount, backendPreference, fallbackToCpu);
     }
 }

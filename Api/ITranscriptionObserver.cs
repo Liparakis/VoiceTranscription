@@ -34,4 +34,9 @@ public interface ITranscriptionObserver
     /// Called when the engine encounters an operational error or drops work.
     /// </summary>
     void OnEngineError(TranscriptionErrorEvent eventArgs);
+
+    /// <summary>
+    /// Called when the external worker status changes.
+    /// </summary>
+    void OnWorkerStatusChanged(WorkerStatusChangedEvent eventArgs);
 }

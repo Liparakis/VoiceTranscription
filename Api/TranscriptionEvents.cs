@@ -242,3 +242,22 @@ public sealed class TranscriptionErrorEvent
     /// </summary>
     public Exception? Exception { get; }
 }
+
+/// <summary>
+/// Published when the external worker status changes.
+/// </summary>
+public sealed class WorkerStatusChangedEvent
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WorkerStatusChangedEvent"/> class.
+    /// </summary>
+    public WorkerStatusChangedEvent(WorkerStatusSnapshot snapshot)
+    {
+        Snapshot = snapshot;
+    }
+
+    /// <summary>
+    /// Gets the new worker status snapshot.
+    /// </summary>
+    public WorkerStatusSnapshot Snapshot { get; }
+}

@@ -1,10 +1,13 @@
 using System;
 using BepInEx;
+using UnityEngine;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.Harness;
+using VoiceTranscription.ModelManagement;
 using VoiceTranscription.Pipeline;
 using VoiceTranscription.Providers;
 using VoiceTranscription.Sessions;
+using VoiceTranscription.UI;
 
 namespace VoiceTranscription.Bootstrap;
 
@@ -32,14 +35,19 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
 
     private VoiceFrameSubscription? _subscription;
     private TranscriptionWorker? _worker;
-    private ITranscriptionProvider? _provider;
+    private WorkerTranscriptionProvider? _provider;
     private IDisposable? _harnessSubscription;
+    private ITranscriptionControlSurface? _controlSurface;
+    private TranscriptionDebugPanel? _debugPanel;
 
     private void Awake()
     {
-        var config = TranscriptionConfigFactory.Create(Config);
+        var configStore = TranscriptionConfigFactory.CreateStore(Config);
+        var config = configStore.CreateSnapshot();
         var service = new TranscriptionService(config, Logger);
-        var provider = new WorkerTranscriptionProvider(config, Logger);
+        var modelManager = new ModelManager(config);
+        var provider = new WorkerTranscriptionProvider(configStore, modelManager, Logger);
+        provider.StatusChanged += service.PublishWorkerStatus;
         provider.Initialize();
 
         var worker = new TranscriptionWorker(config, service, provider, Logger);
@@ -51,7 +59,19 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
         _provider = provider;
         _worker = worker;
         _subscription = subscription;
+        _controlSurface = new TranscriptionControlSurface(provider, modelManager, configStore);
         _harnessSubscription = service.Subscribe(new ConsoleTranscriptionHarness(Logger));
+
+        try
+        {
+            _debugPanel = new TranscriptionDebugPanel(_controlSurface, Logger);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning($"The transcription debug panel failed to initialize and will stay disabled: {ex}");
+        }
+
+        service.PublishWorkerStatus(provider.GetStatus());
 
         Logger.LogInfo(provider.CanTranscribe
             ? "Voice transcription initialized."
@@ -67,10 +87,20 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
         _subscription?.Dispose();
         _subscription = null;
 
+        _debugPanel?.Dispose();
+        _debugPanel = null;
+
+        _controlSurface = null;
+
         _worker?.Dispose();
         _worker = null;
 
         _provider?.Dispose();
         _provider = null;
+    }
+
+    private void Update()
+    {
+        _debugPanel?.Update();
     }
 }

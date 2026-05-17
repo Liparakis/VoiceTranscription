@@ -12,12 +12,12 @@ namespace VoiceTranscription.Worker;
 internal sealed class   WorkerServer
 {
     private readonly WorkerOptions _options;
-    private readonly WhisperTranscriber _transcriber;
+    private readonly IWorkerBackendTranscriber _transcriber;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WorkerServer"/> class.
     /// </summary>
-    public WorkerServer(WorkerOptions options, WhisperTranscriber transcriber)
+    public WorkerServer(WorkerOptions options, IWorkerBackendTranscriber transcriber)
     {
         _options = options;
         _transcriber = transcriber;
@@ -41,7 +41,7 @@ internal sealed class   WorkerServer
                 var requestKind = (WorkerRequestKind)reader.ReadByte();
                 if (requestKind == WorkerRequestKind.Ping)
                 {
-                    WriteResponse(writer, WorkerResponseStatus.Ok, "ready");
+                    WriteResponse(writer, WorkerResponseStatus.Ok, "ready|" + _transcriber.BackendName);
                     continue;
                 }
 

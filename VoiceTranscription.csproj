@@ -25,6 +25,26 @@
       <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.UIElementsModule">
+      <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.UIElementsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="SSMPVoiceChat">
       <HintPath>C:\Users\Liparakis\Desktop\SSMP.VoiceChat\bin\Debug\netstandard2.1\SSMPVoiceChat.dll</HintPath>
       <Private>false</Private>

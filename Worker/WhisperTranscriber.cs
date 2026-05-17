@@ -10,7 +10,7 @@ namespace VoiceTranscription.Worker;
 /// <summary>
 /// Owns the worker-side Whisper model and exposes simple utterance transcription calls.
 /// </summary>
-internal sealed class WhisperTranscriber : IDisposable
+internal sealed class WhisperTranscriber : IWorkerBackendTranscriber
 {
     private readonly WhisperFactory _factory;
     private readonly string _language;
@@ -25,6 +25,9 @@ internal sealed class WhisperTranscriber : IDisposable
         _language = ResolveLanguage(language);
         _threadCount = threadCount;
     }
+
+    /// <inheritdoc />
+    public string BackendName => "CPU";
 
     /// <summary>
     /// Produces a transcript for one PCM payload.

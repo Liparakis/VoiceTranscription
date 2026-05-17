@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 
 namespace VoiceTranscription.Utilities;
@@ -49,20 +50,10 @@ internal static class TextNormalizer
         }
 
         var normalized = builder.ToString().Trim();
-        if (normalized.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        foreach (var annotation in RejectedStandaloneAnnotations)
-        {
-            if (string.Equals(normalized, annotation, System.StringComparison.OrdinalIgnoreCase))
-            {
-                return string.Empty;
-            }
-        }
-
-        if (IsBracketedAnnotation(normalized))
+        if (normalized.Length == 0 ||
+            RejectedStandaloneAnnotations.Any(annotation =>
+                string.Equals(normalized, annotation, System.StringComparison.OrdinalIgnoreCase)) ||
+            IsBracketedAnnotation(normalized))
         {
             return string.Empty;
         }

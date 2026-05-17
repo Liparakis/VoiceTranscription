@@ -29,6 +29,11 @@ public interface ITranscriptionService
     IReadOnlyList<TranscriptSessionSnapshot> GetRecentSessions();
 
     /// <summary>
+    /// Gets the current worker status snapshot.
+    /// </summary>
+    WorkerStatusSnapshot? GetWorkerStatus();
+
+    /// <summary>
     /// Registers an observer for transcription events.
     /// </summary>
     IDisposable Subscribe(ITranscriptionObserver observer);

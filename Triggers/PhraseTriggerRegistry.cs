@@ -80,7 +80,7 @@ internal sealed class PhraseTriggerRegistry
         var entries = Volatile.Read(ref _entries);
         if (entries.Length == 0 || string.IsNullOrEmpty(text))
         {
-            return Array.Empty<PhraseMatchedEvent>();
+            return [];
         }
 
         var matches = Array.Empty<PhraseMatchedEvent>();
@@ -122,11 +122,12 @@ internal sealed class PhraseTriggerRegistry
             Handle = handle;
             Definition = definition;
             _phrases = NormalizePhrases(definition);
-            if (definition.MatchMode == PhraseMatchMode.Regex)
+            if (definition.MatchMode != PhraseMatchMode.Regex)
             {
-                var options = definition.CaseSensitive ? RegexOptions.Compiled : RegexOptions.Compiled | RegexOptions.IgnoreCase;
-                _regexes = Array.ConvertAll(definition.Phrases, phrase => new Regex(phrase, options));
+                return;
             }
+            var options = definition.CaseSensitive ? RegexOptions.Compiled : RegexOptions.Compiled | RegexOptions.IgnoreCase;
+            _regexes = Array.ConvertAll(definition.Phrases, phrase => new Regex(phrase, options));
         }
 
         public PhraseTriggerHandle Handle { get; }
