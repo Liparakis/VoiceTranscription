@@ -1,12 +1,12 @@
 using System;
 using System.Buffers;
 
-namespace VoiceTranscription.Utilities;
+namespace VoiceTranscription.Shared.Audio;
 
 /// <summary>
-/// Wraps an <see cref="ArrayPool{T}"/> rented audio buffer.
+/// Wraps one <see cref="ArrayPool{T}"/>-rented audio buffer.
 /// </summary>
-internal readonly struct RentedAudioBuffer : IDisposable
+public readonly struct RentedAudioBuffer : IDisposable
 {
     private readonly byte[]? _buffer;
 
@@ -20,12 +20,12 @@ internal readonly struct RentedAudioBuffer : IDisposable
     }
 
     /// <summary>
-    /// Gets the valid data length.
+    /// Gets the valid payload length.
     /// </summary>
     private int Length { get; }
 
     /// <summary>
-    /// Gets the valid data memory.
+    /// Gets the valid payload memory.
     /// </summary>
     public ReadOnlyMemory<byte> Memory => _buffer == null ? ReadOnlyMemory<byte>.Empty : new ReadOnlyMemory<byte>(_buffer, 0, Length);
 

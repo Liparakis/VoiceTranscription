@@ -12,7 +12,7 @@ namespace VoiceTranscription.Triggers;
 internal sealed class PhraseTriggerRegistry
 {
     private long _nextHandleValue;
-    private Entry[] _entries = Array.Empty<Entry>();
+    private Entry[] _entries = [];
 
     /// <summary>
     /// Registers a phrase trigger definition.

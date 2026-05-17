@@ -140,7 +140,9 @@ internal sealed class TranscriptionWorker : IDisposable
             _service.PublishSessionStarted(startedEvent, session.CreateSnapshot(isActive: true, wasDiscarded: false, endedAtUtc: null));
         }
 
-        if (session.HasPublishedStart && session.CanAttemptPartial(frame.ReceivedAtUtc, _partialInterval))
+        if (_config.EnablePartialResults &&
+            session.HasPublishedStart &&
+            session.CanAttemptPartial(frame.ReceivedAtUtc, _partialInterval))
         {
             session.RecordPartialAttempt(frame.ReceivedAtUtc);
             var partialText = await _provider.TranscribePartialAsync(session.GetAudio(), session.SampleRate, session.Channels, cancellationToken).ConfigureAwait(false);

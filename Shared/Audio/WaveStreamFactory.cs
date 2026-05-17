@@ -1,12 +1,12 @@
 using System;
 using System.IO;
 
-namespace VoiceTranscription.Utilities;
+namespace VoiceTranscription.Shared.Audio;
 
 /// <summary>
-/// Creates in-memory WAV streams for provider ingestion.
+/// Creates in-memory WAV streams for PCM16 mono audio.
 /// </summary>
-internal static class WaveStreamFactory
+public static class WaveStreamFactory
 {
     /// <summary>
     /// Wraps PCM16 mono audio in a minimal WAV container.

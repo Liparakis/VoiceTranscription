@@ -10,8 +10,12 @@ public sealed class TranscriptionConfig
     /// </summary>
     public TranscriptionConfig(
         bool enabled,
+        bool enablePartialResults,
         string language,
         string modelPath,
+        string workerExecutablePath,
+        int workerThreadCount,
+        int workerStartupTimeoutMs,
         int silenceFinalizeMs,
         int maxUtteranceMs,
         int partialEmitIntervalMs,
@@ -20,8 +24,12 @@ public sealed class TranscriptionConfig
         int maxQueuedFrames)
     {
         Enabled = enabled;
+        EnablePartialResults = enablePartialResults;
         Language = language;
         ModelPath = modelPath;
+        WorkerExecutablePath = workerExecutablePath;
+        WorkerThreadCount = workerThreadCount;
+        WorkerStartupTimeoutMs = workerStartupTimeoutMs;
         SilenceFinalizeMs = silenceFinalizeMs;
         MaxUtteranceMs = maxUtteranceMs;
         PartialEmitIntervalMs = partialEmitIntervalMs;
@@ -36,6 +44,11 @@ public sealed class TranscriptionConfig
     public bool Enabled { get; }
 
     /// <summary>
+    /// Gets a value indicating whether partial transcription attempts are enabled.
+    /// </summary>
+    public bool EnablePartialResults { get; }
+
+    /// <summary>
     /// Gets the configured language tag.
     /// </summary>
     public string Language { get; }
@@ -44,6 +57,21 @@ public sealed class TranscriptionConfig
     /// Gets the configured local model asset path.
     /// </summary>
     public string ModelPath { get; }
+
+    /// <summary>
+    /// Gets the configured worker executable path.
+    /// </summary>
+    public string WorkerExecutablePath { get; }
+
+    /// <summary>
+    /// Gets the maximum worker-side Whisper thread count.
+    /// </summary>
+    public int WorkerThreadCount { get; }
+
+    /// <summary>
+    /// Gets the worker startup timeout in milliseconds.
+    /// </summary>
+    public int WorkerStartupTimeoutMs { get; }
 
     /// <summary>
     /// Gets the silence duration required to finalize a session.

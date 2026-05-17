@@ -1,7 +1,7 @@
+using System;
 using BepInEx;
-using BepInEx.Logging;
-using VoiceTranscription.Api;
 using VoiceTranscription.Configuration;
+using VoiceTranscription.Harness;
 using VoiceTranscription.Pipeline;
 using VoiceTranscription.Providers;
 using VoiceTranscription.Sessions;
@@ -30,21 +30,16 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
     /// </summary>
     private const string PluginVersion = "0.1.0";
 
-    /// <summary>
-    /// Gets the globally accessible transcription service instance.
-    /// </summary>
-    public static ITranscriptionService? Service { get; private set; }
-
     private VoiceFrameSubscription? _subscription;
     private TranscriptionWorker? _worker;
-    private TranscriptionService? _service;
     private ITranscriptionProvider? _provider;
+    private IDisposable? _harnessSubscription;
 
     private void Awake()
     {
         var config = TranscriptionConfigFactory.Create(Config);
         var service = new TranscriptionService(config, Logger);
-        var provider = new WhisperNetTranscriptionProvider(config, Logger);
+        var provider = new WorkerTranscriptionProvider(config, Logger);
         provider.Initialize();
 
         var worker = new TranscriptionWorker(config, service, provider, Logger);
@@ -56,17 +51,18 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
         _provider = provider;
         _worker = worker;
         _subscription = subscription;
-        _service = service;
-        Service = service;
+        _harnessSubscription = service.Subscribe(new ConsoleTranscriptionHarness(Logger));
 
         Logger.LogInfo(provider.CanTranscribe
             ? "Voice transcription initialized."
             : $"Voice transcription initialized without an available provider: {provider.UnavailableReason}");
+        Logger.LogInfo("Console transcription harness is active. Speak into SSMP voice chat and watch the BepInEx console.");
     }
 
     private void OnDestroy()
     {
-        Service = null;
+        _harnessSubscription?.Dispose();
+        _harnessSubscription = null;
 
         _subscription?.Dispose();
         _subscription = null;
@@ -76,7 +72,5 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
 
         _provider?.Dispose();
         _provider = null;
-
-        _service = null;
     }
 }

@@ -8,14 +8,11 @@
     <AssemblyName>VoiceTranscription</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Whisper.net" Version="1.9.0" />
-    <PackageReference Include="Whisper.net.Runtime" Version="1.9.0" />
-  </ItemGroup>
-
-  <ItemGroup>
+    <ProjectReference Include="Shared\VoiceTranscription.Shared.csproj" />
     <Reference Include="BepInEx">
       <HintPath>C:\Users\Liparakis\.nuget\packages\bepinex.baselib\5.4.20\lib\netstandard2.0\BepInEx.dll</HintPath>
       <Private>false</Private>
@@ -28,10 +25,6 @@
       <HintPath>C:\Users\Liparakis\.nuget\packages\unityengine.modules\6000.0.50\lib\netstandard2.0\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="SSMP">
-      <HintPath>C:\Users\Liparakis\Desktop\SSMP.VoiceChat\bin\Debug\netstandard2.1\SSMP.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
     <Reference Include="SSMPVoiceChat">
       <HintPath>C:\Users\Liparakis\Desktop\SSMP.VoiceChat\bin\Debug\netstandard2.1\SSMPVoiceChat.dll</HintPath>
       <Private>false</Private>
@@ -41,5 +34,32 @@
   <ItemGroup>
     <None Include="Models\**\*.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Worker\**\*.cs" />
+    <Compile Remove="Shared\**\*.cs" />
+    <EmbeddedResource Remove="Worker\**\*" />
+    <EmbeddedResource Remove="Shared\**\*" />
+    <None Remove="Worker\**\*" />
+    <None Remove="Shared\**\*" />
+  </ItemGroup>
+
+  <Target Name="BuildWorkerProject" BeforeTargets="Build">
+    <MSBuild
+      Projects="Worker\VoiceTranscription.Worker.csproj"
+      Targets="Build"
+      Properties="Configuration=$(Configuration)" />
+  </Target>
+
+  <Target Name="CopyWorkerOutput" AfterTargets="Build">
+    <ItemGroup>
+      <WorkerOutput Include="Worker\bin\$(Configuration)\net8.0\**\*.*" />
+    </ItemGroup>
+
+    <Copy
+      SourceFiles="@(WorkerOutput)"
+      DestinationFiles="@(WorkerOutput->'$(OutDir)Worker\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

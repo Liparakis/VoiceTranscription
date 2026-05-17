@@ -1,12 +1,12 @@
 using System;
 using System.Buffers;
 
-namespace VoiceTranscription.Utilities;
+namespace VoiceTranscription.Shared.Audio;
 
 /// <summary>
-/// Provides simple managed PCM downsampling for the local offline provider.
+/// Provides simple managed PCM downsampling for mono PCM16 audio.
 /// </summary>
-internal static class Pcm16Downsampler
+public static class Pcm16Downsampler
 {
     private const int BytesPerSample = 2;
 
