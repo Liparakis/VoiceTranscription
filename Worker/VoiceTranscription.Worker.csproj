@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Shared\VoiceTranscription.Shared.csproj" />
+    <Compile Include="..\Shared\**\*.cs" Exclude="..\Shared\obj\**;..\Shared\bin\**" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
     <PackageReference Include="Whisper.net" Version="1.9.0" />
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.0" />
   </ItemGroup>

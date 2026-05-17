@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="Shared\VoiceTranscription.Shared.csproj" />
+
     <Reference Include="BepInEx">
       <HintPath>C:\Users\Liparakis\.nuget\packages\bepinex.baselib\5.4.20\lib\netstandard2.0\BepInEx.dll</HintPath>
       <Private>false</Private>
@@ -57,9 +57,9 @@
 
   <ItemGroup>
     <Compile Remove="Worker\**\*.cs" />
-    <Compile Remove="Shared\**\*.cs" />
+    <Compile Remove="Shared\obj\**\*.cs" />
+    <Compile Remove="Shared\bin\**\*.cs" />
     <EmbeddedResource Remove="Worker\**\*" />
-    <EmbeddedResource Remove="Shared\**\*" />
     <None Remove="Worker\**\*" />
     <None Remove="Shared\**\*" />
   </ItemGroup>
