@@ -5,26 +5,23 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Describes a consumer phrase trigger.
 /// </summary>
-public sealed class PhraseTriggerDefinition
-{
+public abstract class PhraseTriggerDefinition {
     /// <summary>
     /// Initializes a new instance of the <see cref="PhraseTriggerDefinition"/> class.
     /// </summary>
-    public PhraseTriggerDefinition(
+    internal PhraseTriggerDefinition(
         string id,
         string[] phrases,
         PhraseMatchMode matchMode = PhraseMatchMode.Contains,
         bool caseSensitive = false,
         bool fireOnPartial = false,
-        bool fireOnFinal = true)
-    {
-        if (string.IsNullOrWhiteSpace(id))
-        {
+        bool fireOnFinal = true
+    ) {
+        if (string.IsNullOrWhiteSpace(id)) {
             throw new ArgumentException("Trigger id must not be empty.", nameof(id));
         }
 
-        if (phrases == null || phrases.Length == 0)
-        {
+        if (phrases == null || phrases.Length == 0) {
             throw new ArgumentException("At least one phrase is required.", nameof(phrases));
         }
 

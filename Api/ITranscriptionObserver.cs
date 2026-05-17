@@ -3,8 +3,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Receives transcription lifecycle events from <see cref="ITranscriptionService"/>.
 /// </summary>
-public interface ITranscriptionObserver
-{
+public interface ITranscriptionObserver {
     /// <summary>
     /// Called when a speech session becomes active and starts producing transcript updates.
     /// </summary>

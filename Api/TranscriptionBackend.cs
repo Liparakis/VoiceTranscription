@@ -3,8 +3,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Selects the preferred transcription backend for the external worker.
 /// </summary>
-public enum TranscriptionBackend
-{
+public enum TranscriptionBackend {
     /// <summary>
     /// Always use the CPU backend.
     /// </summary>

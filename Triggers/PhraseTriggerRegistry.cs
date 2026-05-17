@@ -9,28 +9,24 @@ namespace VoiceTranscription.Triggers;
 /// <summary>
 /// Thread-safe copy-on-write registry for phrase triggers.
 /// </summary>
-internal sealed class PhraseTriggerRegistry
-{
+internal sealed class PhraseTriggerRegistry {
     private long _nextHandleValue;
     private Entry[] _entries = [];
 
     /// <summary>
     /// Registers a phrase trigger definition.
     /// </summary>
-    public PhraseTriggerHandle Register(PhraseTriggerDefinition definition)
-    {
+    public PhraseTriggerHandle Register(PhraseTriggerDefinition definition) {
         var handle = new PhraseTriggerHandle(Interlocked.Increment(ref _nextHandleValue));
         var entry = new Entry(handle, definition);
 
-        while (true)
-        {
+        while (true) {
             var current = Volatile.Read(ref _entries);
             var updated = new Entry[current.Length + 1];
             Array.Copy(current, updated, current.Length);
             updated[current.Length] = entry;
 
-            if (Interlocked.CompareExchange(ref _entries, updated, current) == current)
-            {
+            if (Interlocked.CompareExchange(ref _entries, updated, current) == current) {
                 return handle;
             }
         }
@@ -39,30 +35,24 @@ internal sealed class PhraseTriggerRegistry
     /// <summary>
     /// Removes a phrase trigger if it exists.
     /// </summary>
-    public void Unregister(PhraseTriggerHandle handle)
-    {
-        while (true)
-        {
+    public void Unregister(PhraseTriggerHandle handle) {
+        while (true) {
             var current = Volatile.Read(ref _entries);
             var index = Array.FindIndex(current, entry => entry.Handle == handle);
-            if (index < 0)
-            {
+            if (index < 0) {
                 return;
             }
 
             var updated = new Entry[current.Length - 1];
-            if (index > 0)
-            {
+            if (index > 0) {
                 Array.Copy(current, 0, updated, 0, index);
             }
 
-            if (index < current.Length - 1)
-            {
+            if (index < current.Length - 1) {
                 Array.Copy(current, index + 1, updated, index, current.Length - index - 1);
             }
 
-            if (Interlocked.CompareExchange(ref _entries, updated, current) == current)
-            {
+            if (Interlocked.CompareExchange(ref _entries, updated, current) == current) {
                 return;
             }
         }
@@ -75,19 +65,16 @@ internal sealed class PhraseTriggerRegistry
         TranscriptSessionId sessionId,
         string text,
         bool isFinal,
-        DateTime occurredAtUtc)
-    {
+        DateTime occurredAtUtc
+    ) {
         var entries = Volatile.Read(ref _entries);
-        if (entries.Length == 0 || string.IsNullOrEmpty(text))
-        {
+        if (entries.Length == 0 || string.IsNullOrEmpty(text)) {
             return [];
         }
 
         var matches = Array.Empty<PhraseMatchedEvent>();
-        foreach (var entry in entries)
-        {
-            switch (isFinal)
-            {
+        foreach (var entry in entries) {
+            switch (isFinal) {
                 case true when !entry.Definition.FireOnFinal:
                 case false when !entry.Definition.FireOnPartial:
                     continue;
@@ -106,27 +93,28 @@ internal sealed class PhraseTriggerRegistry
                 entry.Definition.Id,
                 matchedPhrase,
                 text,
-                isFinal);
+                isFinal
+            );
         }
 
         return matches;
     }
 
-    private sealed class Entry
-    {
+    private sealed class Entry {
         private readonly Regex[]? _regexes;
         private readonly string[] _phrases;
 
-        public Entry(PhraseTriggerHandle handle, PhraseTriggerDefinition definition)
-        {
+        public Entry(PhraseTriggerHandle handle, PhraseTriggerDefinition definition) {
             Handle = handle;
             Definition = definition;
             _phrases = NormalizePhrases(definition);
-            if (definition.MatchMode != PhraseMatchMode.Regex)
-            {
+            if (definition.MatchMode != PhraseMatchMode.Regex) {
                 return;
             }
-            var options = definition.CaseSensitive ? RegexOptions.Compiled : RegexOptions.Compiled | RegexOptions.IgnoreCase;
+
+            var options = definition.CaseSensitive
+                ? RegexOptions.Compiled
+                : RegexOptions.Compiled | RegexOptions.IgnoreCase;
             _regexes = Array.ConvertAll(definition.Phrases, phrase => new Regex(phrase, options));
         }
 
@@ -134,20 +122,15 @@ internal sealed class PhraseTriggerRegistry
 
         public PhraseTriggerDefinition Definition { get; }
 
-        public string? TryMatch(string text)
-        {
-            if (Definition.MatchMode == PhraseMatchMode.Regex)
-            {
-                if (_regexes == null)
-                {
+        public string? TryMatch(string text) {
+            if (Definition.MatchMode == PhraseMatchMode.Regex) {
+                if (_regexes == null) {
                     return null;
                 }
 
-                foreach (var regex in _regexes)
-                {
+                foreach (var regex in _regexes) {
                     var match = regex.Match(text);
-                    if (match.Success)
-                    {
+                    if (match.Success) {
                         return match.Value;
                     }
                 }
@@ -156,15 +139,12 @@ internal sealed class PhraseTriggerRegistry
             }
 
             var candidate = Definition.CaseSensitive ? text : TextNormalizer.ToComparisonText(text);
-            foreach (var phrase in _phrases)
-            {
-                if (Definition.MatchMode == PhraseMatchMode.Exact && candidate == phrase)
-                {
+            foreach (var phrase in _phrases) {
+                if (Definition.MatchMode == PhraseMatchMode.Exact && candidate == phrase) {
                     return phrase;
                 }
 
-                if (Definition.MatchMode == PhraseMatchMode.Contains && candidate.Contains(phrase))
-                {
+                if (Definition.MatchMode == PhraseMatchMode.Contains && candidate.Contains(phrase)) {
                     return phrase;
                 }
             }
@@ -172,11 +152,9 @@ internal sealed class PhraseTriggerRegistry
             return null;
         }
 
-        private static string[] NormalizePhrases(PhraseTriggerDefinition definition)
-        {
+        private static string[] NormalizePhrases(PhraseTriggerDefinition definition) {
             var phrases = new string[definition.Phrases.Length];
-            for (var index = 0; index < definition.Phrases.Length; index++)
-            {
+            for (var index = 0; index < definition.Phrases.Length; index++) {
                 phrases[index] = definition.CaseSensitive
                     ? TextNormalizer.Normalize(definition.Phrases[index])
                     : TextNormalizer.ToComparisonText(definition.Phrases[index]);

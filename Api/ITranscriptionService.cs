@@ -6,8 +6,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Exposes transcription state and subscription hooks for downstream mods.
 /// </summary>
-public interface ITranscriptionService
-{
+public interface ITranscriptionService {
     /// <summary>
     /// Gets a value indicating whether the engine currently has a usable local provider.
     /// </summary>

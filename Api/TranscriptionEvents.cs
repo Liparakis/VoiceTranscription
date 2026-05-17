@@ -5,13 +5,11 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Base class for session-scoped transcription events.
 /// </summary>
-public abstract class TranscriptSessionEvent
-{
+public abstract class TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionEvent"/> class.
     /// </summary>
-    protected TranscriptSessionEvent(TranscriptSessionId sessionId, DateTime receivedAtUtc)
-    {
+    protected TranscriptSessionEvent(TranscriptSessionId sessionId, DateTime receivedAtUtc) {
         SessionId = sessionId;
         ReceivedAtUtc = receivedAtUtc;
     }
@@ -30,8 +28,7 @@ public abstract class TranscriptSessionEvent
 /// <summary>
 /// Published when a session becomes active.
 /// </summary>
-public sealed class TranscriptSessionStartedEvent : TranscriptSessionEvent
-{
+public sealed class TranscriptSessionStartedEvent : TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionStartedEvent"/> class.
     /// </summary>
@@ -39,9 +36,9 @@ public sealed class TranscriptSessionStartedEvent : TranscriptSessionEvent
         TranscriptSessionId sessionId,
         DateTime receivedAtUtc,
         TranscriptionSource source,
-        string language)
-        : base(sessionId, receivedAtUtc)
-    {
+        string language
+    )
+        : base(sessionId, receivedAtUtc) {
         Source = source;
         Language = language;
     }
@@ -60,8 +57,7 @@ public sealed class TranscriptSessionStartedEvent : TranscriptSessionEvent
 /// <summary>
 /// Published when a partial transcript is available.
 /// </summary>
-public sealed class TranscriptPartialEvent : TranscriptSessionEvent
-{
+public sealed class TranscriptPartialEvent : TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptPartialEvent"/> class.
     /// </summary>
@@ -70,9 +66,9 @@ public sealed class TranscriptPartialEvent : TranscriptSessionEvent
         DateTime receivedAtUtc,
         string text,
         string normalizedText,
-        int sequence)
-        : base(sessionId, receivedAtUtc)
-    {
+        int sequence
+    )
+        : base(sessionId, receivedAtUtc) {
         Text = text;
         NormalizedText = normalizedText;
         Sequence = sequence;
@@ -97,8 +93,7 @@ public sealed class TranscriptPartialEvent : TranscriptSessionEvent
 /// <summary>
 /// Published when a final transcript is available.
 /// </summary>
-public sealed class TranscriptFinalEvent : TranscriptSessionEvent
-{
+public sealed class TranscriptFinalEvent : TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptFinalEvent"/> class.
     /// </summary>
@@ -107,9 +102,9 @@ public sealed class TranscriptFinalEvent : TranscriptSessionEvent
         DateTime receivedAtUtc,
         string text,
         string normalizedText,
-        int sequence)
-        : base(sessionId, receivedAtUtc)
-    {
+        int sequence
+    )
+        : base(sessionId, receivedAtUtc) {
         Text = text;
         NormalizedText = normalizedText;
         Sequence = sequence;
@@ -134,8 +129,7 @@ public sealed class TranscriptFinalEvent : TranscriptSessionEvent
 /// <summary>
 /// Published when a session ends.
 /// </summary>
-public sealed class TranscriptSessionEndedEvent : TranscriptSessionEvent
-{
+public sealed class TranscriptSessionEndedEvent : TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionEndedEvent"/> class.
     /// </summary>
@@ -143,9 +137,9 @@ public sealed class TranscriptSessionEndedEvent : TranscriptSessionEvent
         TranscriptSessionId sessionId,
         DateTime receivedAtUtc,
         string finalText,
-        bool wasDiscarded)
-        : base(sessionId, receivedAtUtc)
-    {
+        bool wasDiscarded
+    )
+        : base(sessionId, receivedAtUtc) {
         FinalText = finalText;
         WasDiscarded = wasDiscarded;
     }
@@ -164,8 +158,7 @@ public sealed class TranscriptSessionEndedEvent : TranscriptSessionEvent
 /// <summary>
 /// Published when a phrase trigger matches transcript text.
 /// </summary>
-public sealed class PhraseMatchedEvent : TranscriptSessionEvent
-{
+public sealed class PhraseMatchedEvent : TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="PhraseMatchedEvent"/> class.
     /// </summary>
@@ -176,9 +169,9 @@ public sealed class PhraseMatchedEvent : TranscriptSessionEvent
         string triggerId,
         string matchedPhrase,
         string text,
-        bool isFinal)
-        : base(sessionId, receivedAtUtc)
-    {
+        bool isFinal
+    )
+        : base(sessionId, receivedAtUtc) {
         Handle = handle;
         TriggerId = triggerId;
         MatchedPhrase = matchedPhrase;
@@ -215,13 +208,11 @@ public sealed class PhraseMatchedEvent : TranscriptSessionEvent
 /// <summary>
 /// Published when the engine encounters an operational error.
 /// </summary>
-public sealed class TranscriptionErrorEvent
-{
+public sealed class TranscriptionErrorEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptionErrorEvent"/> class.
     /// </summary>
-    public TranscriptionErrorEvent(DateTime occurredAtUtc, string message, Exception? exception = null)
-    {
+    public TranscriptionErrorEvent(DateTime occurredAtUtc, string message, Exception? exception = null) {
         OccurredAtUtc = occurredAtUtc;
         Message = message;
         Exception = exception;
@@ -246,13 +237,11 @@ public sealed class TranscriptionErrorEvent
 /// <summary>
 /// Published when the external worker status changes.
 /// </summary>
-public sealed class WorkerStatusChangedEvent
-{
+public sealed class WorkerStatusChangedEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="WorkerStatusChangedEvent"/> class.
     /// </summary>
-    public WorkerStatusChangedEvent(WorkerStatusSnapshot snapshot)
-    {
+    public WorkerStatusChangedEvent(WorkerStatusSnapshot snapshot) {
         Snapshot = snapshot;
     }
 

@@ -9,8 +9,7 @@ namespace VoiceTranscription.UI;
 /// <summary>
 /// Provides a narrow bridge between engine runtime state and any future UI host.
 /// </summary>
-internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
-{
+internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface {
     private readonly WorkerTranscriptionProvider _provider;
     private readonly ModelManager _modelManager;
     private readonly TranscriptionConfigStore _configStore;
@@ -18,9 +17,11 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptionControlSurface"/> class.
     /// </summary>
-    public TranscriptionControlSurface(WorkerTranscriptionProvider provider, ModelManager modelManager,
-        TranscriptionConfigStore configStore)
-    {
+    public TranscriptionControlSurface(
+        WorkerTranscriptionProvider provider,
+        ModelManager modelManager,
+        TranscriptionConfigStore configStore
+    ) {
         _provider = provider;
         _modelManager = modelManager;
         _configStore = configStore;
@@ -30,8 +31,7 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
     public WorkerStatusSnapshot GetWorkerStatus() => _provider.GetStatus();
 
     /// <inheritdoc />
-    public IReadOnlyList<ModelInfoSnapshot> GetKnownModels()
-    {
+    public IReadOnlyList<ModelInfoSnapshot> GetKnownModels() {
         var status = _provider.GetStatus();
         return _modelManager.GetKnownModels(status.ActiveModelPath);
     }
@@ -52,19 +52,19 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
     public void RestartWorker() => _provider.Restart();
 
     /// <inheritdoc />
-    public bool TryApplyWorkerSelection(TranscriptionModelPreset preset, TranscriptionBackend backend,
-        out string? errorMessage)
-    {
+    public bool TryApplyWorkerSelection(
+        TranscriptionModelPreset preset,
+        TranscriptionBackend backend,
+        out string? errorMessage
+    ) {
         var status = _provider.GetStatus();
         var model = _modelManager.TryGetModel(preset, status.ActiveModelPath);
-        if (model == null)
-        {
+        if (model == null) {
             errorMessage = $"The preset '{preset}' is not present in the known model catalog.";
             return false;
         }
 
-        if (!model.IsAvailableLocally)
-        {
+        if (!model.IsAvailableLocally) {
             // Failing fast here is better than bouncing the worker into a guaranteed startup failure.
             errorMessage = $"The selected model is not available locally: '{model.FullPath}'.";
             return false;
@@ -73,8 +73,7 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
         _provider.ApplyModelAndBackendChange(model.Preset, model.FullPath, backend);
         _configStore.SaveWorkerSelection(model.Preset, model.FullPath, backend);
 
-        if (_configStore.GetUiEditableSettings().DeleteOldModelOnSwitch)
-        {
+        if (_configStore.GetUiEditableSettings().DeleteOldModelOnSwitch) {
             _modelManager.DeleteUnusedModels(model.FullPath);
         }
 
@@ -87,8 +86,7 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
         => _modelManager.TryStartDownload(preset, out errorMessage);
 
     /// <inheritdoc />
-    public bool TryDeleteModel(TranscriptionModelPreset preset, out string? errorMessage)
-    {
+    public bool TryDeleteModel(TranscriptionModelPreset preset, out string? errorMessage) {
         var status = _provider.GetStatus();
         return _modelManager.TryDeleteModel(preset, status.ActiveModelPath, out errorMessage);
     }
@@ -101,8 +99,7 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
         _configStore.SaveUiEditableSettings(settings);
 
     /// <inheritdoc />
-    public int DeleteUnusedModels()
-    {
+    public int DeleteUnusedModels() {
         var status = _provider.GetStatus();
         return _modelManager.DeleteUnusedModels(status.ActiveModelPath);
     }

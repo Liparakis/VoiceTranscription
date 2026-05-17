@@ -5,8 +5,7 @@ namespace VoiceTranscription.ModelManagement;
 /// <summary>
 /// Immutable snapshot of one background model download operation.
 /// </summary>
-internal sealed class ModelDownloadSnapshot
-{
+internal sealed class ModelDownloadSnapshot {
     public ModelDownloadSnapshot(
         bool isActive,
         bool isCompleted,
@@ -14,8 +13,8 @@ internal sealed class ModelDownloadSnapshot
         string displayName,
         long bytesReceived,
         long? totalBytes,
-        string? message)
-    {
+        string? message
+    ) {
         IsActive = isActive;
         IsCompleted = isCompleted;
         Preset = preset;

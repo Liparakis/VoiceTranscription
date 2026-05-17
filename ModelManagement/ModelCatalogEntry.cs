@@ -5,8 +5,7 @@ namespace VoiceTranscription.ModelManagement;
 /// <summary>
 /// Describes one known transcription model preset.
 /// </summary>
-internal sealed class ModelCatalogEntry
-{
+internal sealed class ModelCatalogEntry {
     /// <summary>
     /// Initializes a new instance of the <see cref="ModelCatalogEntry"/> class.
     /// </summary>
@@ -18,8 +17,8 @@ internal sealed class ModelCatalogEntry
         bool isMultilingual,
         string summary,
         bool isRecommendedLowCost,
-        string downloadUrl)
-    {
+        string downloadUrl
+    ) {
         Preset = preset;
         DisplayName = displayName;
         FileName = fileName;

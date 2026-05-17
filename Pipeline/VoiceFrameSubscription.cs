@@ -9,8 +9,7 @@ namespace VoiceTranscription.Pipeline;
 /// <summary>
 /// Subscribes to the upstream voice-frame event and enqueues owned frame copies for background processing.
 /// </summary>
-internal sealed class VoiceFrameSubscription : IDisposable
-{
+internal sealed class VoiceFrameSubscription : IDisposable {
     private readonly TranscriptionWorker _worker;
     private readonly TranscriptionConfig _config;
     private readonly TranscriptionService _service;
@@ -24,8 +23,8 @@ internal sealed class VoiceFrameSubscription : IDisposable
         TranscriptionWorker worker,
         TranscriptionConfig config,
         TranscriptionService service,
-        ManualLogSource logger)
-    {
+        ManualLogSource logger
+    ) {
         _worker = worker;
         _config = config;
         _service = service;
@@ -35,10 +34,8 @@ internal sealed class VoiceFrameSubscription : IDisposable
     /// <summary>
     /// Starts observing the upstream voice-frame event stream.
     /// </summary>
-    public void Start()
-    {
-        if (_started)
-        {
+    public void Start() {
+        if (_started) {
             return;
         }
 
@@ -47,10 +44,8 @@ internal sealed class VoiceFrameSubscription : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        if (!_started)
-        {
+    public void Dispose() {
+        if (!_started) {
             return;
         }
 
@@ -58,20 +53,16 @@ internal sealed class VoiceFrameSubscription : IDisposable
         VoiceChatEvents.VoiceFrameObserved -= OnVoiceFrameObserved;
     }
 
-    private void OnVoiceFrameObserved(object? sender, VoiceFrameEventArgs eventArgs)
-    {
-        if (!_config.Enabled || !_service.IsAvailable)
-        {
+    private void OnVoiceFrameObserved(object? sender, VoiceFrameEventArgs eventArgs) {
+        if (!_config.Enabled || !_service.IsAvailable) {
             return;
         }
 
-        if (!QueuedVoiceFrame.TryCreate(eventArgs, out var frame) || frame == null)
-        {
+        if (!QueuedVoiceFrame.TryCreate(eventArgs, out var frame) || frame == null) {
             return;
         }
 
-        if (_worker.TryEnqueue(frame))
-        {
+        if (_worker.TryEnqueue(frame)) {
             return;
         }
 

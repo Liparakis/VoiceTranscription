@@ -18,8 +18,7 @@ namespace VoiceTranscription.Providers;
 /// <summary>
 /// Owns the external worker lifecycle and forwards transcription requests over a named pipe.
 /// </summary>
-internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
-{
+internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
     private readonly TranscriptionConfigStore _configStore;
     private readonly ModelManager _modelManager;
     private readonly ManualLogSource _logger;
@@ -36,8 +35,11 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
     /// <summary>
     /// Initializes a new instance of the <see cref="WorkerTranscriptionProvider"/> class.
     /// </summary>
-    public WorkerTranscriptionProvider(TranscriptionConfigStore configStore, ModelManager modelManager, ManualLogSource logger)
-    {
+    public WorkerTranscriptionProvider(
+        TranscriptionConfigStore configStore,
+        ModelManager modelManager,
+        ManualLogSource logger
+    ) {
         _configStore = configStore;
         _modelManager = modelManager;
         _logger = logger;
@@ -53,7 +55,8 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
             lastError: null,
             lastWarning: null,
             lastRequestLatencyMs: null,
-            lastFinalLatencyMs: null);
+            lastFinalLatencyMs: null
+        );
     }
 
     /// <summary>
@@ -75,18 +78,15 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
     public WorkerStatusSnapshot GetStatus() => _status;
 
     /// <inheritdoc />
-    public void Initialize()
-    {
+    public void Initialize() {
         Start();
     }
 
     /// <summary>
     /// Starts the external worker if it is not already running.
     /// </summary>
-    public void Start()
-    {
-        if (CanTranscribe || _status.State == WorkerLifecycleState.Starting)
-        {
+    public void Start() {
+        if (CanTranscribe || _status.State == WorkerLifecycleState.Starting) {
             return;
         }
 
@@ -96,28 +96,29 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
     /// <summary>
     /// Stops the worker and clears its active connection.
     /// </summary>
-    public void Stop()
-    {
+    public void Stop() {
         DisposeWorkerResources();
-        PublishStatus(CreateStatus(
-            WorkerLifecycleState.Stopped,
-            _status.ActiveModelPreset,
-            _status.ActiveModelPath,
-            _status.RequestedBackend,
-            _status.ActualBackend,
-            _configStore.CreateSnapshot().EnablePartialResults,
-            _status.FallbackToCpu,
-            lastError: null,
-            lastWarning: null,
-            lastRequestLatencyMs: _status.LastRequestLatencyMs,
-            lastFinalLatencyMs: _status.LastFinalLatencyMs));
+        PublishStatus(
+            CreateStatus(
+                WorkerLifecycleState.Stopped,
+                _status.ActiveModelPreset,
+                _status.ActiveModelPath,
+                _status.RequestedBackend,
+                _status.ActualBackend,
+                _configStore.CreateSnapshot().EnablePartialResults,
+                _status.FallbackToCpu,
+                lastError: null,
+                lastWarning: null,
+                lastRequestLatencyMs: _status.LastRequestLatencyMs,
+                lastFinalLatencyMs: _status.LastFinalLatencyMs
+            )
+        );
     }
 
     /// <summary>
     /// Restarts the worker using the current runtime selection.
     /// </summary>
-    public void Restart()
-    {
+    public void Restart() {
         Stop();
         StartCore();
     }
@@ -125,71 +126,85 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
     /// <summary>
     /// Applies a model/backend change by restarting the worker with the new runtime selection.
     /// </summary>
-    public void ApplyModelAndBackendChange(TranscriptionModelPreset preset, string modelPath, TranscriptionBackend backend)
-    {
-        PublishStatus(CreateStatus(
-            WorkerLifecycleState.Starting,
-            preset,
-            _modelManager.ResolveModelPath(preset, modelPath),
-            backend,
-            _status.ActualBackend,
-            _configStore.CreateSnapshot().EnablePartialResults,
-            _configStore.CreateSnapshot().FallbackToCpu,
-            lastError: null,
-            lastWarning: null,
-            lastRequestLatencyMs: _status.LastRequestLatencyMs,
-            lastFinalLatencyMs: _status.LastFinalLatencyMs));
+    public void ApplyModelAndBackendChange(
+        TranscriptionModelPreset preset,
+        string modelPath,
+        TranscriptionBackend backend
+    ) {
+        PublishStatus(
+            CreateStatus(
+                WorkerLifecycleState.Starting,
+                preset,
+                _modelManager.ResolveModelPath(preset, modelPath),
+                backend,
+                _status.ActualBackend,
+                _configStore.CreateSnapshot().EnablePartialResults,
+                _configStore.CreateSnapshot().FallbackToCpu,
+                lastError: null,
+                lastWarning: null,
+                lastRequestLatencyMs: _status.LastRequestLatencyMs,
+                lastFinalLatencyMs: _status.LastFinalLatencyMs
+            )
+        );
 
         Stop();
         StartCore(preset, modelPath, backend);
     }
 
     /// <inheritdoc />
-    public ValueTask<string?> TranscribePartialAsync(ReadOnlyMemory<byte> pcm16Data, int sampleRate, byte channels, CancellationToken cancellationToken)
+    public ValueTask<string?> TranscribePartialAsync(
+        ReadOnlyMemory<byte> pcm16Data,
+        int sampleRate,
+        byte channels,
+        CancellationToken cancellationToken
+    )
         => new(TranscribeAsync(WorkerRequestKind.Partial, pcm16Data, sampleRate, channels, cancellationToken));
 
     /// <inheritdoc />
-    public ValueTask<string?> TranscribeFinalAsync(ReadOnlyMemory<byte> pcm16Data, int sampleRate, byte channels, CancellationToken cancellationToken)
+    public ValueTask<string?> TranscribeFinalAsync(
+        ReadOnlyMemory<byte> pcm16Data,
+        int sampleRate,
+        byte channels,
+        CancellationToken cancellationToken
+    )
         => new(TranscribeAsync(WorkerRequestKind.Final, pcm16Data, sampleRate, channels, cancellationToken));
 
     /// <inheritdoc />
-    public void Dispose()
-    {
+    public void Dispose() {
         _requestLock.Dispose();
         DisposeWorkerResources();
     }
 
-    private void StartCore()
-    {
+    private void StartCore() {
         StartCore(_status.ActiveModelPreset, _status.ActiveModelPath, _status.RequestedBackend);
     }
 
-    private void StartCore(TranscriptionModelPreset preset, string modelPath, TranscriptionBackend backend)
-    {
+    private void StartCore(TranscriptionModelPreset preset, string modelPath, TranscriptionBackend backend) {
         var config = _configStore.CreateSnapshot();
         var resolvedModelPath = _modelManager.ResolveModelPath(preset, modelPath);
-        PublishStatus(CreateStatus(
-            WorkerLifecycleState.Starting,
-            preset,
-            resolvedModelPath,
-            backend,
-            TranscriptionBackend.Cpu,
-            config.EnablePartialResults,
-            config.FallbackToCpu,
-            lastError: null,
-            lastWarning: null,
-            lastRequestLatencyMs: _status.LastRequestLatencyMs,
-            lastFinalLatencyMs: _status.LastFinalLatencyMs));
+        PublishStatus(
+            CreateStatus(
+                WorkerLifecycleState.Starting,
+                preset,
+                resolvedModelPath,
+                backend,
+                TranscriptionBackend.Cpu,
+                config.EnablePartialResults,
+                config.FallbackToCpu,
+                lastError: null,
+                lastWarning: null,
+                lastRequestLatencyMs: _status.LastRequestLatencyMs,
+                lastFinalLatencyMs: _status.LastFinalLatencyMs
+            )
+        );
 
-        if (!File.Exists(resolvedModelPath))
-        {
+        if (!File.Exists(resolvedModelPath)) {
             PublishFailure($"Whisper model asset was not found at '{resolvedModelPath}'.", lastWarning: null);
             return;
         }
 
         var pipeName = "VoiceTranscription-" + Guid.NewGuid().ToString("N");
-        try
-        {
+        try {
             _workerProcess = WorkerProcessHost.Start(
                 config.WorkerExecutablePath,
                 pipeName,
@@ -198,7 +213,8 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
                 backend,
                 config.FallbackToCpu,
                 config.WorkerThreadCount,
-                _logger);
+                _logger
+            );
 
             var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.None);
             pipe.Connect(config.WorkerStartupTimeoutMs);
@@ -207,9 +223,11 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
             _reader = new BinaryReader(pipe);
             _writer = new BinaryWriter(pipe);
 
-            var response = ExecuteRequestWithTimeoutAsync(WorkerRequestKind.Ping, ReadOnlyMemory<byte>.Empty, 0, 0, CancellationToken.None)
-                .GetAwaiter()
-                .GetResult();
+            var response = ExecuteRequestWithTimeoutAsync(
+                               WorkerRequestKind.Ping, ReadOnlyMemory<byte>.Empty, 0, 0, CancellationToken.None
+                           )
+                           .GetAwaiter()
+                           .GetResult();
             var actualBackend = ParseBackend(response.message);
             var warning = actualBackend == TranscriptionBackend.Cpu && backend != TranscriptionBackend.Cpu
                 ? "The preferred backend was unavailable and the worker is using CPU."
@@ -218,29 +236,29 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
                 ? WorkerLifecycleState.Degraded
                 : WorkerLifecycleState.Running;
 
-            PublishStatus(CreateStatus(
-                state,
-                preset,
-                resolvedModelPath,
-                backend,
-                actualBackend,
-                config.EnablePartialResults,
-                config.FallbackToCpu,
-                lastError: null,
-                lastWarning: warning,
-                lastRequestLatencyMs: null,
-                lastFinalLatencyMs: null));
+            PublishStatus(
+                CreateStatus(
+                    state,
+                    preset,
+                    resolvedModelPath,
+                    backend,
+                    actualBackend,
+                    config.EnablePartialResults,
+                    config.FallbackToCpu,
+                    lastError: null,
+                    lastWarning: warning,
+                    lastRequestLatencyMs: null,
+                    lastFinalLatencyMs: null
+                )
+            );
             _hasAttemptedAutoRestart = false;
-        }
-        catch (Exception exception)
-        {
+        } catch (Exception exception) {
             var diagnostic = _workerProcess?.GetDiagnosticSummary();
             var message = string.IsNullOrWhiteSpace(diagnostic)
                 ? exception.Message
                 : $"{exception.Message} {diagnostic}";
             _logger.LogWarning($"Failed to initialize the external transcription worker:\n{exception}");
-            if (!string.IsNullOrWhiteSpace(diagnostic))
-            {
+            if (!string.IsNullOrWhiteSpace(diagnostic)) {
                 _logger.LogWarning($"Worker diagnostic: {diagnostic}");
             }
 
@@ -254,42 +272,44 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
         ReadOnlyMemory<byte> pcm16Data,
         int sampleRate,
         byte channels,
-        CancellationToken cancellationToken)
-    {
-        if (!CanTranscribe || pcm16Data.IsEmpty)
-        {
+        CancellationToken cancellationToken
+    ) {
+        if (!CanTranscribe || pcm16Data.IsEmpty) {
             return null;
         }
 
-        try
-        {
+        try {
             var stopwatch = Stopwatch.StartNew();
-            var response = await ExecuteRequestWithTimeoutAsync(requestKind, pcm16Data, sampleRate, channels, cancellationToken).ConfigureAwait(false);
+            var response = await ExecuteRequestWithTimeoutAsync(
+                requestKind, pcm16Data, sampleRate, channels, cancellationToken
+            ).ConfigureAwait(false);
             stopwatch.Stop();
 
-            if (response.status == WorkerResponseStatus.Ok)
-            {
+            if (response.status == WorkerResponseStatus.Ok) {
                 var text = string.IsNullOrWhiteSpace(response.message) ? null : response.message;
-                PublishStatus(CreateStatus(
-                    _status.State,
-                    _status.ActiveModelPreset,
-                    _status.ActiveModelPath,
-                    _status.RequestedBackend,
-                    _status.ActualBackend,
-                    _configStore.CreateSnapshot().EnablePartialResults,
-                    _status.FallbackToCpu,
-                    lastError: null,
-                    lastWarning: _status.LastWarning,
-                    lastRequestLatencyMs: stopwatch.Elapsed.TotalMilliseconds,
-                    lastFinalLatencyMs: requestKind == WorkerRequestKind.Final ? stopwatch.Elapsed.TotalMilliseconds : _status.LastFinalLatencyMs));
+                PublishStatus(
+                    CreateStatus(
+                        _status.State,
+                        _status.ActiveModelPreset,
+                        _status.ActiveModelPath,
+                        _status.RequestedBackend,
+                        _status.ActualBackend,
+                        _configStore.CreateSnapshot().EnablePartialResults,
+                        _status.FallbackToCpu,
+                        lastError: null,
+                        lastWarning: _status.LastWarning,
+                        lastRequestLatencyMs: stopwatch.Elapsed.TotalMilliseconds,
+                        lastFinalLatencyMs: requestKind == WorkerRequestKind.Final
+                            ? stopwatch.Elapsed.TotalMilliseconds
+                            : _status.LastFinalLatencyMs
+                    )
+                );
                 return text;
             }
 
             HandleRuntimeFailure(response.message, null);
             return null;
-        }
-        catch (Exception exception)
-        {
+        } catch (Exception exception) {
             HandleRuntimeFailure(exception.Message, exception);
             return null;
         }
@@ -300,26 +320,26 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
         ReadOnlyMemory<byte> pcm16Data,
         int sampleRate,
         byte channels,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken
+    ) {
         await _requestLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
+        try {
             var config = _configStore.CreateSnapshot();
             PublishBusyStatus(true);
-            var requestTask = Task.Run(() => SendRequestCore(requestKind, pcm16Data, sampleRate, channels), CancellationToken.None);
+            var requestTask = Task.Run(
+                () => SendRequestCore(requestKind, pcm16Data, sampleRate, channels), CancellationToken.None
+            );
             var timeoutTask = Task.Delay(config.WorkerRequestTimeoutMs, cancellationToken);
             var completedTask = await Task.WhenAny(requestTask, timeoutTask).ConfigureAwait(false);
-            if (completedTask != requestTask)
-            {
+            if (completedTask != requestTask) {
                 DisposeWorkerResources();
-                throw new TimeoutException($"The worker request exceeded the configured timeout of {config.WorkerRequestTimeoutMs} ms.");
+                throw new TimeoutException(
+                    $"The worker request exceeded the configured timeout of {config.WorkerRequestTimeoutMs} ms."
+                );
             }
 
             return await requestTask.ConfigureAwait(false);
-        }
-        finally
-        {
+        } finally {
             PublishBusyStatus(false);
             _requestLock.Release();
         }
@@ -329,16 +349,14 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
         WorkerRequestKind requestKind,
         ReadOnlyMemory<byte> pcm16Data,
         int sampleRate,
-        byte channels)
-    {
-        if (_pipe == null || _reader == null || _writer == null)
-        {
+        byte channels
+    ) {
+        if (_pipe == null || _reader == null || _writer == null) {
             throw new InvalidOperationException("The transcription worker pipe is not connected.");
         }
 
-        _writer.Write((byte)requestKind);
-        if (requestKind != WorkerRequestKind.Ping)
-        {
+        _writer.Write((byte) requestKind);
+        if (requestKind != WorkerRequestKind.Ping) {
             _writer.Write(sampleRate);
             _writer.Write(channels);
             _writer.Write(pcm16Data.Length);
@@ -347,92 +365,82 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
 
         _writer.Flush();
 
-        var status = (WorkerResponseStatus)_reader.ReadByte();
+        var status = (WorkerResponseStatus) _reader.ReadByte();
         var message = _reader.ReadString();
         return (status, message);
     }
 
-    private void HandleRuntimeFailure(string message, Exception? exception)
-    {
-        _logger.LogWarning(exception == null
-            ? $"The external transcription worker request failed: {message}"
-            : $"The external transcription worker request failed:\n{exception}");
+    private void HandleRuntimeFailure(string message, Exception? exception) {
+        _logger.LogWarning(
+            exception == null
+                ? $"The external transcription worker request failed: {message}"
+                : $"The external transcription worker request failed:\n{exception}"
+        );
         PublishFailure(message, _status.LastWarning);
 
-        if (_configStore.CreateSnapshot().WorkerAutoRestart && !_hasAttemptedAutoRestart)
-        {
+        if (_configStore.CreateSnapshot().WorkerAutoRestart && !_hasAttemptedAutoRestart) {
             _hasAttemptedAutoRestart = true;
             _logger.LogWarning("Attempting one bounded worker auto-restart after failure.");
             Restart();
         }
     }
 
-    private void PublishFailure(string message, string? lastWarning)
-    {
-        PublishStatus(CreateStatus(
-            WorkerLifecycleState.Failed,
-            _status.ActiveModelPreset,
-            _status.ActiveModelPath,
-            _status.RequestedBackend,
-            _status.ActualBackend,
-            _configStore.CreateSnapshot().EnablePartialResults,
-            _status.FallbackToCpu,
-            lastError: message,
-            lastWarning: lastWarning,
-            lastRequestLatencyMs: _status.LastRequestLatencyMs,
-            lastFinalLatencyMs: _status.LastFinalLatencyMs));
+    private void PublishFailure(string message, string? lastWarning) {
+        PublishStatus(
+            CreateStatus(
+                WorkerLifecycleState.Failed,
+                _status.ActiveModelPreset,
+                _status.ActiveModelPath,
+                _status.RequestedBackend,
+                _status.ActualBackend,
+                _configStore.CreateSnapshot().EnablePartialResults,
+                _status.FallbackToCpu,
+                lastError: message,
+                lastWarning: lastWarning,
+                lastRequestLatencyMs: _status.LastRequestLatencyMs,
+                lastFinalLatencyMs: _status.LastFinalLatencyMs
+            )
+        );
     }
 
-    private void PublishStatus(WorkerStatusSnapshot snapshot)
-    {
-        lock (_stateSync)
-        {
+    private void PublishStatus(WorkerStatusSnapshot snapshot) {
+        lock (_stateSync) {
             _status = snapshot;
         }
 
         StatusChanged?.Invoke(snapshot);
     }
 
-    private static void WriteAudio(Stream stream, ReadOnlyMemory<byte> pcm16Data)
-    {
-        if (pcm16Data.IsEmpty)
-        {
+    private static void WriteAudio(Stream stream, ReadOnlyMemory<byte> pcm16Data) {
+        if (pcm16Data.IsEmpty) {
             return;
         }
 
-        if (MemoryMarshal.TryGetArray(pcm16Data, out var segment) && segment.Array != null)
-        {
+        if (MemoryMarshal.TryGetArray(pcm16Data, out var segment) && segment.Array != null) {
             stream.Write(segment.Array, segment.Offset, segment.Count);
             return;
         }
 
         var rented = ArrayPool<byte>.Shared.Rent(pcm16Data.Length);
-        try
-        {
+        try {
             pcm16Data.Span.CopyTo(rented);
             stream.Write(rented, 0, pcm16Data.Length);
-        }
-        finally
-        {
+        } finally {
             ArrayPool<byte>.Shared.Return(rented, clearArray: true);
         }
     }
 
-    private static TranscriptionBackend ParseBackend(string message)
-    {
-        if (string.IsNullOrWhiteSpace(message))
-        {
+    private static TranscriptionBackend ParseBackend(string message) {
+        if (string.IsNullOrWhiteSpace(message)) {
             return TranscriptionBackend.Cpu;
         }
 
         var parts = message.Split('|');
-        if (parts.Length >= 2 && Enum.TryParse(parts[1], ignoreCase: true, out TranscriptionBackend backend))
-        {
+        if (parts.Length >= 2 && Enum.TryParse(parts[1], ignoreCase: true, out TranscriptionBackend backend)) {
             return backend;
         }
 
-        if (string.Equals(message, "ready", StringComparison.OrdinalIgnoreCase))
-        {
+        if (string.Equals(message, "ready", StringComparison.OrdinalIgnoreCase)) {
             return TranscriptionBackend.Cpu;
         }
 
@@ -450,8 +458,8 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
         string? lastError,
         string? lastWarning,
         double? lastRequestLatencyMs,
-        double? lastFinalLatencyMs)
-    {
+        double? lastFinalLatencyMs
+    ) {
         return new WorkerStatusSnapshot(
             state,
             activeModelPreset,
@@ -467,40 +475,38 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider
             DateTime.UtcNow,
             _workerProcess?.ProcessId,
             _activeRequestCount > 0 ? 100f : 0f,
-            _activeRequestCount > 0);
+            _activeRequestCount > 0
+        );
     }
 
-    private void PublishBusyStatus(bool isEnteringBusyState)
-    {
-        if (isEnteringBusyState)
-        {
+    private void PublishBusyStatus(bool isEnteringBusyState) {
+        if (isEnteringBusyState) {
             Interlocked.Increment(ref _activeRequestCount);
-        }
-        else
-        {
+        } else {
             var next = Interlocked.Decrement(ref _activeRequestCount);
-            if (next < 0)
-            {
+            if (next < 0) {
                 Interlocked.Exchange(ref _activeRequestCount, 0);
             }
         }
 
-        PublishStatus(CreateStatus(
-            _status.State,
-            _status.ActiveModelPreset,
-            _status.ActiveModelPath,
-            _status.RequestedBackend,
-            _status.ActualBackend,
-            _configStore.CreateSnapshot().EnablePartialResults,
-            _status.FallbackToCpu,
-            _status.LastError,
-            _status.LastWarning,
-            _status.LastRequestLatencyMs,
-            _status.LastFinalLatencyMs));
+        PublishStatus(
+            CreateStatus(
+                _status.State,
+                _status.ActiveModelPreset,
+                _status.ActiveModelPath,
+                _status.RequestedBackend,
+                _status.ActualBackend,
+                _configStore.CreateSnapshot().EnablePartialResults,
+                _status.FallbackToCpu,
+                _status.LastError,
+                _status.LastWarning,
+                _status.LastRequestLatencyMs,
+                _status.LastFinalLatencyMs
+            )
+        );
     }
 
-    private void DisposeWorkerResources()
-    {
+    private void DisposeWorkerResources() {
         _reader?.Dispose();
         _reader = null;
 

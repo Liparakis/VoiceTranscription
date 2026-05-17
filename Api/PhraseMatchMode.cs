@@ -3,8 +3,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Controls how a phrase trigger evaluates transcript text.
 /// </summary>
-public enum PhraseMatchMode
-{
+public enum PhraseMatchMode {
     /// <summary>
     /// Requires the normalized transcript text to match a phrase exactly.
     /// </summary>

@@ -8,8 +8,7 @@ namespace VoiceTranscription.Sessions;
 /// <summary>
 /// Holds mutable state for the currently active utterance session.
 /// </summary>
-internal sealed class ActiveTranscriptSession : IDisposable
-{
+internal sealed class ActiveTranscriptSession : IDisposable {
     private readonly List<TranscriptSegment> _segments = [];
     private readonly PooledAudioBuffer _audioBuffer;
 
@@ -20,8 +19,8 @@ internal sealed class ActiveTranscriptSession : IDisposable
         TranscriptSessionId sessionId,
         string language,
         DateTime startedAtUtc,
-        int maxAudioBytes)
-    {
+        int maxAudioBytes
+    ) {
         SessionId = sessionId;
         Language = language;
         StartedAtUtc = startedAtUtc;
@@ -93,11 +92,15 @@ internal sealed class ActiveTranscriptSession : IDisposable
     /// <summary>
     /// Appends one frame to the session and updates session counters.
     /// </summary>
-    public bool TryAppend(ReadOnlySpan<byte> frameBytes, int sampleRate, byte channels, int frameDurationMs,
-        bool hasSpeech, DateTime receivedAtUtc)
-    {
-        if (!_audioBuffer.TryAppend(frameBytes))
-        {
+    public bool TryAppend(
+        ReadOnlySpan<byte> frameBytes,
+        int sampleRate,
+        byte channels,
+        int frameDurationMs,
+        bool hasSpeech,
+        DateTime receivedAtUtc
+    ) {
+        if (!_audioBuffer.TryAppend(frameBytes)) {
             return false;
         }
 
@@ -105,8 +108,7 @@ internal sealed class ActiveTranscriptSession : IDisposable
         Channels = channels;
         LastFrameAtUtc = receivedAtUtc;
 
-        if (!hasSpeech)
-        {
+        if (!hasSpeech) {
             return true;
         }
 
@@ -151,20 +153,17 @@ internal sealed class ActiveTranscriptSession : IDisposable
     /// <summary>
     /// Gets the approximate duration of buffered audio in milliseconds.
     /// </summary>
-    public int GetBufferedAudioDurationMs()
-    {
-        if (SampleRate <= 0 || Channels <= 0)
-        {
+    public int GetBufferedAudioDurationMs() {
+        if (SampleRate <= 0 || Channels <= 0) {
             return 0;
         }
 
         var bytesPerSecond = SampleRate * Channels * 2;
-        if (bytesPerSecond <= 0)
-        {
+        if (bytesPerSecond <= 0) {
             return 0;
         }
 
-        return (int)(GetAudio().Length * 1000L / bytesPerSecond);
+        return (int) (GetAudio().Length * 1000L / bytesPerSecond);
     }
 
     /// <summary>
@@ -181,11 +180,9 @@ internal sealed class ActiveTranscriptSession : IDisposable
     /// <summary>
     /// Records a partial transcript if it changed.
     /// </summary>
-    public TranscriptPartialEvent? UpdatePartial(string text, string normalizedText, DateTime receivedAtUtc)
-    {
+    public TranscriptPartialEvent? UpdatePartial(string text, string normalizedText, DateTime receivedAtUtc) {
         if (string.IsNullOrEmpty(normalizedText) ||
-            string.Equals(normalizedText, LatestPartialText, StringComparison.Ordinal))
-        {
+            string.Equals(normalizedText, LatestPartialText, StringComparison.Ordinal)) {
             return null;
         }
 
@@ -198,10 +195,8 @@ internal sealed class ActiveTranscriptSession : IDisposable
     /// <summary>
     /// Records the final transcript text.
     /// </summary>
-    public TranscriptFinalEvent? UpdateFinal(string text, string normalizedText, DateTime receivedAtUtc)
-    {
-        if (string.IsNullOrEmpty(normalizedText))
-        {
+    public TranscriptFinalEvent? UpdateFinal(string text, string normalizedText, DateTime receivedAtUtc) {
+        if (string.IsNullOrEmpty(normalizedText)) {
             FinalText = string.Empty;
             return null;
         }
@@ -215,8 +210,7 @@ internal sealed class ActiveTranscriptSession : IDisposable
     /// <summary>
     /// Builds an immutable session snapshot.
     /// </summary>
-    public TranscriptSessionSnapshot CreateSnapshot(bool isActive, bool wasDiscarded, DateTime? endedAtUtc)
-    {
+    public TranscriptSessionSnapshot CreateSnapshot(bool isActive, bool wasDiscarded, DateTime? endedAtUtc) {
         return new TranscriptSessionSnapshot(
             SessionId,
             StartedAtUtc,
@@ -227,7 +221,8 @@ internal sealed class ActiveTranscriptSession : IDisposable
             Language,
             FinalText,
             LatestPartialText,
-            _segments.ToArray());
+            _segments.ToArray()
+        );
     }
 
     /// <inheritdoc />

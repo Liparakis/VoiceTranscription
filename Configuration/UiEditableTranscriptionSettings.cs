@@ -3,8 +3,7 @@ namespace VoiceTranscription.Configuration;
 /// <summary>
 /// Mutable UI-facing settings snapshot that can be edited and written back to the BepInEx config file.
 /// </summary>
-internal sealed class UiEditableTranscriptionSettings
-{
+internal sealed class UiEditableTranscriptionSettings {
     public bool Enabled { get; set; }
 
     public bool EnablePartialResults { get; set; }

@@ -3,8 +3,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Describes the current lifecycle state of the external transcription worker.
 /// </summary>
-public enum WorkerLifecycleState
-{
+public enum WorkerLifecycleState {
     /// <summary>
     /// The worker is not running.
     /// </summary>

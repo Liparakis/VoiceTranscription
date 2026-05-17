@@ -16,8 +16,7 @@ namespace VoiceTranscription.Bootstrap;
 /// </summary>
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
 [BepInDependency("io.github.bobbythecatfish.SSMP.VoiceChat")]
-public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
-{
+public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin {
     /// <summary>
     /// The BepInEx plugin identifier.
     /// </summary>
@@ -40,8 +39,7 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
     private ITranscriptionControlSurface? _controlSurface;
     private TranscriptionDebugPanel? _debugPanel;
 
-    private void Awake()
-    {
+    private void Awake() {
         var configStore = TranscriptionConfigFactory.CreateStore(Config);
         var config = configStore.CreateSnapshot();
         var service = new TranscriptionService(config, Logger);
@@ -62,25 +60,25 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
         _controlSurface = new TranscriptionControlSurface(provider, modelManager, configStore);
         _harnessSubscription = service.Subscribe(new ConsoleTranscriptionHarness(Logger));
 
-        try
-        {
+        try {
             _debugPanel = new TranscriptionDebugPanel(_controlSurface, Logger);
-        }
-        catch (Exception ex)
-        {
+        } catch (Exception ex) {
             Logger.LogWarning($"The transcription debug panel failed to initialize and will stay disabled: {ex}");
         }
 
         service.PublishWorkerStatus(provider.GetStatus());
 
-        Logger.LogInfo(provider.CanTranscribe
-            ? "Voice transcription initialized."
-            : $"Voice transcription initialized without an available provider: {provider.UnavailableReason}");
-        Logger.LogInfo("Console transcription harness is active. Speak into SSMP voice chat and watch the BepInEx console.");
+        Logger.LogInfo(
+            provider.CanTranscribe
+                ? "Voice transcription initialized."
+                : $"Voice transcription initialized without an available provider: {provider.UnavailableReason}"
+        );
+        Logger.LogInfo(
+            "Console transcription harness is active. Speak into SSMP voice chat and watch the BepInEx console."
+        );
     }
 
-    private void OnDestroy()
-    {
+    private void OnDestroy() {
         _harnessSubscription?.Dispose();
         _harnessSubscription = null;
 
@@ -99,8 +97,7 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin
         _provider = null;
     }
 
-    private void Update()
-    {
+    private void Update() {
         _debugPanel?.Update();
     }
 }

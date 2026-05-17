@@ -5,13 +5,11 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Identifies a single utterance session.
 /// </summary>
-public readonly struct TranscriptSessionId : IEquatable<TranscriptSessionId>
-{
+public readonly struct TranscriptSessionId : IEquatable<TranscriptSessionId> {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionId"/> struct.
     /// </summary>
-    public TranscriptSessionId(long value)
-    {
+    public TranscriptSessionId(long value) {
         Value = value;
     }
 

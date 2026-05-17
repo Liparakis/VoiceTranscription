@@ -8,8 +8,7 @@ namespace VoiceTranscription.UI;
 /// <summary>
 /// Defines a narrow UI-facing control surface for worker and model management actions.
 /// </summary>
-internal interface ITranscriptionControlSurface
-{
+internal interface ITranscriptionControlSurface {
     /// <summary>
     /// Gets the current worker status snapshot.
     /// </summary>
@@ -48,7 +47,11 @@ internal interface ITranscriptionControlSurface
     /// <summary>
     /// Attempts to apply a new model/backend selection.
     /// </summary>
-    bool TryApplyWorkerSelection(TranscriptionModelPreset preset, TranscriptionBackend backend, out string? errorMessage);
+    bool TryApplyWorkerSelection(
+        TranscriptionModelPreset preset,
+        TranscriptionBackend backend,
+        out string? errorMessage
+    );
 
     /// <summary>
     /// Attempts to start downloading a missing known model.

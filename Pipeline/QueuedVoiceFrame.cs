@@ -7,8 +7,7 @@ namespace VoiceTranscription.Pipeline;
 /// <summary>
 /// Represents an owned copy of one voice frame that can safely outlive the source callback.
 /// </summary>
-internal sealed class QueuedVoiceFrame : IDisposable
-{
+internal sealed class QueuedVoiceFrame : IDisposable {
     private readonly byte[] _buffer;
     private bool _disposed;
 
@@ -19,8 +18,8 @@ internal sealed class QueuedVoiceFrame : IDisposable
         int sampleRate,
         byte channels,
         int frameDurationMs,
-        DateTime receivedAtUtc)
-    {
+        DateTime receivedAtUtc
+    ) {
         _buffer = buffer;
         Length = length;
         HasSpeech = hasSpeech;
@@ -63,12 +62,10 @@ internal sealed class QueuedVoiceFrame : IDisposable
     /// <summary>
     /// Attempts to create a queued frame from the upstream event payload.
     /// </summary>
-    public static bool TryCreate(VoiceFrameEventArgs eventArgs, out QueuedVoiceFrame? frame)
-    {
+    public static bool TryCreate(VoiceFrameEventArgs eventArgs, out QueuedVoiceFrame? frame) {
         frame = null;
 
-        if (eventArgs.Source != VoiceFrameSource.LocalMicrophone || eventArgs.Pcm16Data.IsEmpty)
-        {
+        if (eventArgs.Source != VoiceFrameSource.LocalMicrophone || eventArgs.Pcm16Data.IsEmpty) {
             return false;
         }
 
@@ -82,7 +79,8 @@ internal sealed class QueuedVoiceFrame : IDisposable
             eventArgs.SampleRate,
             eventArgs.Channels,
             eventArgs.FrameDurationMs,
-            DateTime.UtcNow);
+            DateTime.UtcNow
+        );
         return true;
     }
 
@@ -92,10 +90,8 @@ internal sealed class QueuedVoiceFrame : IDisposable
     public ReadOnlySpan<byte> AsSpan() => _buffer.AsSpan(0, Length);
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        if (_disposed)
-        {
+    public void Dispose() {
+        if (_disposed) {
             return;
         }
 

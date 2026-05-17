@@ -5,8 +5,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Immutable snapshot of the external worker status exposed to observers and UI.
 /// </summary>
-public sealed class WorkerStatusSnapshot
-{
+public sealed class WorkerStatusSnapshot {
     /// <summary>
     /// Initializes a new instance of the <see cref="WorkerStatusSnapshot"/> class.
     /// </summary>
@@ -25,8 +24,8 @@ public sealed class WorkerStatusSnapshot
         DateTime updatedAtUtc,
         int? workerProcessId,
         float? transcriptionWorkPercent,
-        bool isWorkerBusy)
-    {
+        bool isWorkerBusy
+    ) {
         State = state;
         ActiveModelPreset = activeModelPreset;
         ActiveModelPath = activeModelPath;

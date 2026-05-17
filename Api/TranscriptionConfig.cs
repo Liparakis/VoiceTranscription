@@ -3,8 +3,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Immutable configuration snapshot used by the engine and exposed to consumers.
 /// </summary>
-public sealed class TranscriptionConfig
-{
+public sealed class TranscriptionConfig {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptionConfig"/> class.
     /// </summary>
@@ -30,8 +29,8 @@ public sealed class TranscriptionConfig
         int partialEmitIntervalMs,
         int maxHistorySessions,
         int minSpeechFramesBeforeSession,
-        int maxQueuedFrames)
-    {
+        int maxQueuedFrames
+    ) {
         Enabled = enabled;
         EnablePartialResults = enablePartialResults;
         Language = language;

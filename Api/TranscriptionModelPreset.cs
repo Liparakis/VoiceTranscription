@@ -3,8 +3,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Identifies one known local transcription model preset.
 /// </summary>
-public enum TranscriptionModelPreset
-{
+public enum TranscriptionModelPreset {
     /// <summary>
     /// A custom model path outside the known preset catalog.
     /// </summary>

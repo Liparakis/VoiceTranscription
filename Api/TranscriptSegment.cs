@@ -5,13 +5,11 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Represents one transcript segment published by the engine.
 /// </summary>
-public sealed class TranscriptSegment
-{
+public sealed class TranscriptSegment {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSegment"/> class.
     /// </summary>
-    public TranscriptSegment(int sequence, string text, bool isFinal, DateTime createdAtUtc)
-    {
+    public TranscriptSegment(int sequence, string text, bool isFinal, DateTime createdAtUtc) {
         Sequence = sequence;
         Text = text;
         IsFinal = isFinal;

@@ -6,8 +6,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Represents an immutable view of a transcript session.
 /// </summary>
-public sealed class TranscriptSessionSnapshot
-{
+public sealed class TranscriptSessionSnapshot {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionSnapshot"/> class.
     /// </summary>
@@ -21,8 +20,8 @@ public sealed class TranscriptSessionSnapshot
         string language,
         string finalText,
         string latestPartialText,
-        IReadOnlyList<TranscriptSegment> segments)
-    {
+        IReadOnlyList<TranscriptSegment> segments
+    ) {
         SessionId = sessionId;
         StartedAtUtc = startedAtUtc;
         EndedAtUtc = endedAtUtc;

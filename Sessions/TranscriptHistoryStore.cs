@@ -7,16 +7,14 @@ namespace VoiceTranscription.Sessions;
 /// <summary>
 /// Maintains bounded copy-on-write transcript history snapshots for read-heavy consumer access.
 /// </summary>
-internal sealed class TranscriptHistoryStore
-{
+internal sealed class TranscriptHistoryStore {
     private readonly int _capacity;
     private TranscriptSessionSnapshot[] _history = Array.Empty<TranscriptSessionSnapshot>();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptHistoryStore"/> class.
     /// </summary>
-    public TranscriptHistoryStore(int capacity)
-    {
+    public TranscriptHistoryStore(int capacity) {
         _capacity = capacity;
     }
 
@@ -28,14 +26,12 @@ internal sealed class TranscriptHistoryStore
     /// <summary>
     /// Adds a completed session snapshot to the bounded history.
     /// </summary>
-    public void Add(TranscriptSessionSnapshot snapshot)
-    {
+    public void Add(TranscriptSessionSnapshot snapshot) {
         var current = Volatile.Read(ref _history);
         var retainedCount = current.Length >= _capacity ? _capacity - 1 : current.Length;
         var updated = new TranscriptSessionSnapshot[retainedCount + 1];
 
-        if (retainedCount > 0)
-        {
+        if (retainedCount > 0) {
             var sourceStart = current.Length - retainedCount;
             Array.Copy(current, sourceStart, updated, 0, retainedCount);
         }

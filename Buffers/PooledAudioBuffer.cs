@@ -6,16 +6,14 @@ namespace VoiceTranscription.Buffers;
 /// <summary>
 /// Owns a single bounded pooled byte buffer for one active session.
 /// </summary>
-internal sealed class PooledAudioBuffer : IDisposable
-{
+internal sealed class PooledAudioBuffer : IDisposable {
     private readonly byte[] _buffer;
     private bool _disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PooledAudioBuffer"/> class.
     /// </summary>
-    public PooledAudioBuffer(int capacity)
-    {
+    public PooledAudioBuffer(int capacity) {
         Capacity = capacity;
         _buffer = ArrayPool<byte>.Shared.Rent(capacity);
     }
@@ -33,20 +31,16 @@ internal sealed class PooledAudioBuffer : IDisposable
     /// <summary>
     /// Appends data to the buffer if there is enough remaining capacity.
     /// </summary>
-    public bool TryAppend(ReadOnlySpan<byte> data)
-    {
-        if (_disposed)
-        {
+    public bool TryAppend(ReadOnlySpan<byte> data) {
+        if (_disposed) {
             throw new ObjectDisposedException(nameof(PooledAudioBuffer));
         }
 
-        if (data.Length == 0)
-        {
+        if (data.Length == 0) {
             return true;
         }
 
-        if (Length > Capacity - data.Length)
-        {
+        if (Length > Capacity - data.Length) {
             return false;
         }
 
@@ -58,8 +52,7 @@ internal sealed class PooledAudioBuffer : IDisposable
     /// <summary>
     /// Returns the currently buffered data.
     /// </summary>
-    public ReadOnlyMemory<byte> AsMemory()
-    {
+    public ReadOnlyMemory<byte> AsMemory() {
         return _disposed
             ? throw new ObjectDisposedException(nameof(PooledAudioBuffer))
             : new ReadOnlyMemory<byte>(_buffer, 0, Length);
@@ -68,15 +61,12 @@ internal sealed class PooledAudioBuffer : IDisposable
     /// <summary>
     /// Returns the trailing portion of the buffered data.
     /// </summary>
-    public ReadOnlyMemory<byte> AsTrailingMemory(int maxLength)
-    {
-        if (_disposed)
-        {
+    public ReadOnlyMemory<byte> AsTrailingMemory(int maxLength) {
+        if (_disposed) {
             throw new ObjectDisposedException(nameof(PooledAudioBuffer));
         }
 
-        if (maxLength <= 0 || Length == 0)
-        {
+        if (maxLength <= 0 || Length == 0) {
             return ReadOnlyMemory<byte>.Empty;
         }
 
@@ -85,10 +75,8 @@ internal sealed class PooledAudioBuffer : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        if (_disposed)
-        {
+    public void Dispose() {
+        if (_disposed) {
             return;
         }
 

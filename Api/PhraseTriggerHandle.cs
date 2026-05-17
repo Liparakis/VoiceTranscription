@@ -5,13 +5,11 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Identifies a registered phrase trigger.
 /// </summary>
-public readonly struct PhraseTriggerHandle : IEquatable<PhraseTriggerHandle>
-{
+public readonly struct PhraseTriggerHandle : IEquatable<PhraseTriggerHandle> {
     /// <summary>
     /// Initializes a new instance of the <see cref="PhraseTriggerHandle"/> struct.
     /// </summary>
-    public PhraseTriggerHandle(long value)
-    {
+    public PhraseTriggerHandle(long value) {
         Value = value;
     }
 

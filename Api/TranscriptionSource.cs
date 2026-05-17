@@ -3,8 +3,7 @@ namespace VoiceTranscription.Api;
 /// <summary>
 /// Identifies the source of transcribed audio.
 /// </summary>
-public enum TranscriptionSource
-{
+public enum TranscriptionSource {
     /// <summary>
     /// Audio captured from the local microphone.
     /// </summary>

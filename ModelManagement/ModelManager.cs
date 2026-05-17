@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -12,8 +13,7 @@ namespace VoiceTranscription.ModelManagement;
 /// <summary>
 /// Discovers local models, resolves presets, and performs explicit model file actions.
 /// </summary>
-internal sealed class ModelManager
-{
+internal sealed class ModelManager {
     private static readonly HttpClient HttpClient = new();
     private readonly string _modelDirectory;
     private readonly object _downloadSync = new();
@@ -22,114 +22,67 @@ internal sealed class ModelManager
     /// <summary>
     /// Initializes a new instance of the <see cref="ModelManager"/> class.
     /// </summary>
-    public ModelManager(TranscriptionConfig config)
-    {
+    public ModelManager(TranscriptionConfig config) {
         _modelDirectory = ResolveModelDirectory(config.ModelPath);
     }
 
     /// <summary>
-    /// Gets the model directory.
-    /// </summary>
-    public string ModelDirectory => _modelDirectory;
-
-    /// <summary>
     /// Returns the known model catalog with local availability information.
     /// </summary>
-    public IReadOnlyList<ModelInfoSnapshot> GetKnownModels(string? activeModelPath)
-    {
-        var results = new List<ModelInfoSnapshot>();
+    public IReadOnlyList<ModelInfoSnapshot> GetKnownModels(string? activeModelPath) {
         var normalizedActivePath = NormalizePath(activeModelPath);
 
-        foreach (var entry in ModelCatalog.GetEntries())
-        {
-            var fullPath = Path.Combine(_modelDirectory, entry.FileName);
-            results.Add(new ModelInfoSnapshot(
-                entry.Preset,
-                entry.DisplayName,
-                entry.FileName,
-                fullPath,
-                entry.ApproximateSizeBytes,
-                entry.IsMultilingual,
-                File.Exists(fullPath),
+        return (from entry in ModelCatalog.GetEntries()
+            let fullPath = Path.Combine(_modelDirectory, entry.FileName)
+            select new ModelInfoSnapshot(
+                entry.Preset, entry.DisplayName, entry.FileName, fullPath, entry.ApproximateSizeBytes,
+                entry.IsMultilingual, File.Exists(fullPath),
                 string.Equals(NormalizePath(fullPath), normalizedActivePath, StringComparison.OrdinalIgnoreCase),
-                entry.Summary,
-                entry.IsRecommendedLowCost,
-                entry.DownloadUrl));
-        }
-
-        return results;
+                entry.Summary, entry.IsRecommendedLowCost, entry.DownloadUrl
+            )).ToList();
     }
 
     /// <summary>
     /// Resolves the active preset path or returns the explicit custom path.
     /// </summary>
-    public string ResolveModelPath(TranscriptionModelPreset preset, string configuredModelPath)
-    {
-        if (preset == TranscriptionModelPreset.Custom)
-        {
+    public string ResolveModelPath(TranscriptionModelPreset preset, string configuredModelPath) {
+        if (preset == TranscriptionModelPreset.Custom) {
             return ResolvePath(configuredModelPath);
         }
 
         var entry = ModelCatalog.TryGetEntry(preset);
-        if (entry == null)
-        {
-            return ResolvePath(configuredModelPath);
-        }
-
-        return Path.Combine(_modelDirectory, entry.FileName);
+        return entry == null ? ResolvePath(configuredModelPath) : Path.Combine(_modelDirectory, entry.FileName);
     }
 
     /// <summary>
     /// Attempts to resolve one known entry for the given preset.
     /// </summary>
-    public ModelInfoSnapshot? TryGetModel(TranscriptionModelPreset preset, string? activeModelPath)
-    {
-        foreach (var model in GetKnownModels(activeModelPath))
-        {
-            if (model.Preset == preset)
-            {
-                return model;
-            }
-        }
-
-        return null;
+    public ModelInfoSnapshot? TryGetModel(TranscriptionModelPreset preset, string? activeModelPath) {
+        return GetKnownModels(activeModelPath).FirstOrDefault(model => model.Preset == preset);
     }
 
     /// <summary>
     /// Gets one approximate total disk usage for known local models.
     /// </summary>
-    public long GetLocalModelDiskUsageBytes()
-    {
-        long total = 0;
-        foreach (var model in GetKnownModels(activeModelPath: null))
-        {
-            if (!model.IsAvailableLocally)
-            {
-                continue;
-            }
-
-            total += new FileInfo(model.FullPath).Length;
-        }
-
-        return total;
+    public long GetLocalModelDiskUsageBytes() {
+        return GetKnownModels(activeModelPath: null).Where(model => model.IsAvailableLocally)
+                                                    .Sum(model => new FileInfo(model.FullPath).Length);
     }
 
     /// <summary>
     /// Deletes known local models other than the current active model.
     /// </summary>
-    public int DeleteUnusedModels(string? activeModelPath)
-    {
+    public int DeleteUnusedModels(string? activeModelPath) {
         var deletedCount = 0;
         var normalizedActivePath = NormalizePath(activeModelPath);
-        foreach (var model in GetKnownModels(activeModelPath))
-        {
-            if (!model.IsAvailableLocally)
-            {
+        foreach (var model in GetKnownModels(activeModelPath)) {
+            if (!model.IsAvailableLocally) {
                 continue;
             }
 
-            if (string.Equals(NormalizePath(model.FullPath), normalizedActivePath, StringComparison.OrdinalIgnoreCase))
-            {
+            if (string.Equals(
+                    NormalizePath(model.FullPath), normalizedActivePath, StringComparison.OrdinalIgnoreCase
+                )) {
                 continue;
             }
 
@@ -143,23 +96,19 @@ internal sealed class ModelManager
     /// <summary>
     /// Deletes one specific known model when it exists locally and is not active.
     /// </summary>
-    public bool TryDeleteModel(TranscriptionModelPreset preset, string? activeModelPath, out string? errorMessage)
-    {
+    public bool TryDeleteModel(TranscriptionModelPreset preset, string? activeModelPath, out string? errorMessage) {
         var model = TryGetModel(preset, activeModelPath);
-        if (model == null)
-        {
+        if (model == null) {
             errorMessage = $"The preset '{preset}' is not present in the model catalog.";
             return false;
         }
 
-        if (!model.IsAvailableLocally)
-        {
+        if (!model.IsAvailableLocally) {
             errorMessage = $"The selected model is not present locally: '{model.FullPath}'.";
             return false;
         }
 
-        if (model.IsActive)
-        {
+        if (model.IsActive) {
             errorMessage = "The active model cannot be deleted.";
             return false;
         }
@@ -172,49 +121,44 @@ internal sealed class ModelManager
     /// <summary>
     /// Opens the model directory in the operating system shell.
     /// </summary>
-    public void OpenModelDirectory()
-    {
+    public void OpenModelDirectory() {
         Directory.CreateDirectory(_modelDirectory);
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = _modelDirectory,
-            UseShellExecute = true,
-        });
+        Process.Start(
+            new ProcessStartInfo {
+                FileName = _modelDirectory,
+                UseShellExecute = true,
+            }
+        );
     }
 
-    public ModelDownloadSnapshot GetDownloadSnapshot()
-    {
-        lock (_downloadSync)
-        {
+    public ModelDownloadSnapshot GetDownloadSnapshot() {
+        lock (_downloadSync) {
             return _downloadSnapshot;
         }
     }
 
-    public bool TryStartDownload(TranscriptionModelPreset preset, out string? errorMessage)
-    {
+    public bool TryStartDownload(TranscriptionModelPreset preset, out string? errorMessage) {
         var entry = ModelCatalog.TryGetEntry(preset);
-        if (entry == null)
-        {
+        if (entry == null) {
             errorMessage = $"The preset '{preset}' is not present in the model catalog.";
             return false;
         }
 
         var targetPath = Path.Combine(_modelDirectory, entry.FileName);
-        if (File.Exists(targetPath))
-        {
+        if (File.Exists(targetPath)) {
             errorMessage = $"The selected model already exists locally: '{targetPath}'.";
             return false;
         }
 
-        lock (_downloadSync)
-        {
-            if (_downloadSnapshot.IsActive)
-            {
+        lock (_downloadSync) {
+            if (_downloadSnapshot.IsActive) {
                 errorMessage = "A model download is already in progress.";
                 return false;
             }
 
-            _downloadSnapshot = new ModelDownloadSnapshot(true, false, entry.Preset, entry.DisplayName, 0, entry.ApproximateSizeBytes, "Starting download...");
+            _downloadSnapshot = new ModelDownloadSnapshot(
+                true, false, entry.Preset, entry.DisplayName, 0, entry.ApproximateSizeBytes, "Starting download..."
+            );
         }
 
         _ = Task.Run(() => DownloadModelAsync(entry, targetPath));
@@ -222,29 +166,24 @@ internal sealed class ModelManager
         return true;
     }
 
-    private static string ResolveModelDirectory(string configuredModelPath)
-    {
+    private static string ResolveModelDirectory(string configuredModelPath) {
         var resolvedPath = ResolvePath(configuredModelPath);
-        if (Directory.Exists(resolvedPath))
-        {
+        if (Directory.Exists(resolvedPath)) {
             return resolvedPath;
         }
 
         var directory = Path.GetDirectoryName(resolvedPath);
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            var assemblyDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ??
-                                    AppDomain.CurrentDomain.BaseDirectory;
-            return Path.Combine(assemblyDirectory, "Models");
+        if (!string.IsNullOrWhiteSpace(directory)) {
+            return directory;
         }
 
-        return directory;
+        var assemblyDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ??
+                                AppDomain.CurrentDomain.BaseDirectory;
+        return Path.Combine(assemblyDirectory, "Models");
     }
 
-    private static string ResolvePath(string configuredPath)
-    {
-        if (Path.IsPathRooted(configuredPath))
-        {
+    private static string ResolvePath(string configuredPath) {
+        if (Path.IsPathRooted(configuredPath)) {
             return configuredPath;
         }
 
@@ -253,75 +192,76 @@ internal sealed class ModelManager
         return Path.GetFullPath(Path.Combine(assemblyDirectory, configuredPath));
     }
 
-    private static string? NormalizePath(string? path)
-    {
+    private static string? NormalizePath(string? path) {
         return string.IsNullOrWhiteSpace(path)
             ? null
             : Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 
-    private async Task DownloadModelAsync(ModelCatalogEntry entry, string targetPath)
-    {
+    private async Task DownloadModelAsync(ModelCatalogEntry entry, string targetPath) {
         var tempPath = targetPath + ".download";
-        try
-        {
+        try {
             Directory.CreateDirectory(_modelDirectory);
 
-            using var response = await HttpClient.GetAsync(entry.DownloadUrl, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+            using var response = await HttpClient.GetAsync(entry.DownloadUrl, HttpCompletionOption.ResponseHeadersRead)
+                                                 .ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             var totalBytes = response.Content.Headers.ContentLength ?? entry.ApproximateSizeBytes;
 
             await using var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            await using var output = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+            await using var output = new FileStream(
+                tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true
+            );
             var buffer = new byte[81920];
             long received = 0;
-            while (true)
-            {
+            while (true) {
                 var read = await input.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false);
-                if (read <= 0)
-                {
+                if (read <= 0) {
                     break;
                 }
 
                 await output.WriteAsync(buffer, 0, read).ConfigureAwait(false);
                 received += read;
-                SetDownloadSnapshot(new ModelDownloadSnapshot(true, false, entry.Preset, entry.DisplayName, received, totalBytes, "Downloading..."));
+                SetDownloadSnapshot(
+                    new ModelDownloadSnapshot(
+                        true, false, entry.Preset, entry.DisplayName, received, totalBytes, "Downloading..."
+                    )
+                );
             }
 
-            if (File.Exists(targetPath))
-            {
+            if (File.Exists(targetPath)) {
                 File.Delete(targetPath);
             }
 
             File.Move(tempPath, targetPath);
-            SetDownloadSnapshot(new ModelDownloadSnapshot(false, true, entry.Preset, entry.DisplayName, totalBytes, totalBytes, "Download complete."));
-        }
-        catch (Exception exception)
-        {
+            SetDownloadSnapshot(
+                new ModelDownloadSnapshot(
+                    false, true, entry.Preset, entry.DisplayName, totalBytes, totalBytes, "Download complete."
+                )
+            );
+        } catch (Exception exception) {
             TryDelete(tempPath);
-            SetDownloadSnapshot(new ModelDownloadSnapshot(false, false, entry.Preset, entry.DisplayName, 0, entry.ApproximateSizeBytes, $"Download failed: {exception.Message}"));
+            SetDownloadSnapshot(
+                new ModelDownloadSnapshot(
+                    false, false, entry.Preset, entry.DisplayName, 0, entry.ApproximateSizeBytes,
+                    $"Download failed: {exception.Message}"
+                )
+            );
         }
     }
 
-    private void SetDownloadSnapshot(ModelDownloadSnapshot snapshot)
-    {
-        lock (_downloadSync)
-        {
+    private void SetDownloadSnapshot(ModelDownloadSnapshot snapshot) {
+        lock (_downloadSync) {
             _downloadSnapshot = snapshot;
         }
     }
 
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
+    private static void TryDelete(string path) {
+        try {
+            if (File.Exists(path)) {
                 File.Delete(path);
             }
-        }
-        catch
-        {
+        } catch {
             // Best-effort cleanup only; a failed temp delete must not crash the mod.
         }
     }

@@ -5,8 +5,7 @@ namespace VoiceTranscription.ModelManagement;
 /// <summary>
 /// Immutable snapshot describing one model option and its current local availability.
 /// </summary>
-internal sealed class ModelInfoSnapshot
-{
+internal sealed class ModelInfoSnapshot {
     /// <summary>
     /// Initializes a new instance of the <see cref="ModelInfoSnapshot"/> class.
     /// </summary>
@@ -21,8 +20,8 @@ internal sealed class ModelInfoSnapshot
         bool isActive,
         string summary,
         bool isRecommendedLowCost,
-        string downloadUrl)
-    {
+        string downloadUrl
+    ) {
         Preset = preset;
         DisplayName = displayName;
         FileName = fileName;

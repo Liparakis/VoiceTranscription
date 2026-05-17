@@ -6,10 +6,8 @@ namespace VoiceTranscription.Utilities;
 /// <summary>
 /// Normalizes transcript text for stable publishing and phrase comparison.
 /// </summary>
-internal static class TextNormalizer
-{
-    private static readonly string[] RejectedStandaloneAnnotations =
-    [
+internal static class TextNormalizer {
+    private static readonly string[] RejectedStandaloneAnnotations = [
         "[BLANK_AUDIO]",
         "[MUSIC]",
         "[NOISE]",
@@ -21,22 +19,17 @@ internal static class TextNormalizer
     /// <summary>
     /// Normalizes whitespace and trims transcript text.
     /// </summary>
-    public static string Normalize(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
+    public static string Normalize(string? text) {
+        if (string.IsNullOrWhiteSpace(text)) {
             return string.Empty;
         }
 
         var builder = new StringBuilder(text.Length);
         var wroteWhitespace = false;
 
-        foreach (var character in text)
-        {
-            if (char.IsWhiteSpace(character))
-            {
-                if (builder.Length == 0 || wroteWhitespace)
-                {
+        foreach (var character in text) {
+            if (char.IsWhiteSpace(character)) {
+                if (builder.Length == 0 || wroteWhitespace) {
                     continue;
                 }
 
@@ -52,9 +45,9 @@ internal static class TextNormalizer
         var normalized = builder.ToString().Trim();
         if (normalized.Length == 0 ||
             RejectedStandaloneAnnotations.Any(annotation =>
-                string.Equals(normalized, annotation, System.StringComparison.OrdinalIgnoreCase)) ||
-            IsBracketedAnnotation(normalized))
-        {
+                string.Equals(normalized, annotation, System.StringComparison.OrdinalIgnoreCase)
+            ) ||
+            IsBracketedAnnotation(normalized)) {
             return string.Empty;
         }
 
@@ -66,18 +59,14 @@ internal static class TextNormalizer
     /// </summary>
     public static string ToComparisonText(string? text) => Normalize(text).ToLowerInvariant();
 
-    private static bool IsBracketedAnnotation(string text)
-    {
-        if (text.Length < 3 || text[0] != '[' || text[^1] != ']')
-        {
+    private static bool IsBracketedAnnotation(string text) {
+        if (text.Length < 3 || text[0] != '[' || text[^1] != ']') {
             return false;
         }
 
-        for (var index = 1; index < text.Length - 1; index++)
-        {
+        for (var index = 1; index < text.Length - 1; index++) {
             var character = text[index];
-            if (char.IsLetter(character) || char.IsWhiteSpace(character) || character == '-' || character == '_')
-            {
+            if (char.IsLetter(character) || char.IsWhiteSpace(character) || character == '-' || character == '_') {
                 continue;
             }
 

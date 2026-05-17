@@ -7,8 +7,7 @@ namespace VoiceTranscription.Providers;
 /// <summary>
 /// Defines the local provider used by the background transcription worker.
 /// </summary>
-internal interface ITranscriptionProvider : IDisposable
-{
+internal interface ITranscriptionProvider : IDisposable {
     /// <summary>
     /// Gets a value indicating whether the provider can currently transcribe audio.
     /// </summary>
@@ -27,10 +26,20 @@ internal interface ITranscriptionProvider : IDisposable
     /// <summary>
     /// Attempts to produce a partial transcript for the supplied PCM audio.
     /// </summary>
-    ValueTask<string?> TranscribePartialAsync(ReadOnlyMemory<byte> pcm16Data, int sampleRate, byte channels, CancellationToken cancellationToken);
+    ValueTask<string?> TranscribePartialAsync(
+        ReadOnlyMemory<byte> pcm16Data,
+        int sampleRate,
+        byte channels,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// Attempts to produce a final transcript for the supplied PCM audio.
     /// </summary>
-    ValueTask<string?> TranscribeFinalAsync(ReadOnlyMemory<byte> pcm16Data, int sampleRate, byte channels, CancellationToken cancellationToken);
+    ValueTask<string?> TranscribeFinalAsync(
+        ReadOnlyMemory<byte> pcm16Data,
+        int sampleRate,
+        byte channels,
+        CancellationToken cancellationToken
+    );
 }
