@@ -14,10 +14,6 @@ internal sealed class UiEditableTranscriptionSettings {
 
     public bool WorkerAutoRestart { get; set; }
 
-    public bool KeepDownloadedModels { get; set; }
-
-    public bool DeleteOldModelOnSwitch { get; set; }
-
     public int WorkerThreadCount { get; set; }
 
     public int WorkerStartupTimeoutMs { get; set; }

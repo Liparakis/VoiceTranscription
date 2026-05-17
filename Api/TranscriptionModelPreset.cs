@@ -30,17 +30,12 @@ public enum TranscriptionModelPreset {
     Base = 4,
 
     /// <summary>
-    /// English-only base option.
-    /// </summary>
-    BaseEn = 5,
-
-    /// <summary>
     /// Quantized small multilingual option.
     /// </summary>
-    SmallQ8_0 = 6,
+    SmallQ8_0 = 5,
 
     /// <summary>
     /// Higher-quality multilingual option with higher cost.
     /// </summary>
-    Small = 7,
+    Small = 6,
 }

@@ -17,8 +17,6 @@ internal sealed class TranscriptionConfigStore {
     private readonly ConfigEntry<string> _workerExecutablePath;
     private readonly ConfigEntry<TranscriptionBackend> _backend;
     private readonly ConfigEntry<bool> _fallbackToCpu;
-    private readonly ConfigEntry<bool> _keepDownloadedModels;
-    private readonly ConfigEntry<bool> _deleteOldModelOnSwitch;
     private readonly ConfigEntry<bool> _workerAutoRestart;
     private readonly ConfigEntry<int> _workerThreadCount;
     private readonly ConfigEntry<int> _workerStartupTimeoutMs;
@@ -59,14 +57,6 @@ internal sealed class TranscriptionConfigStore {
         _fallbackToCpu = configFile.Bind(
             "Worker", "FallbackToCpu", true,
             "Whether the worker should fall back to CPU when the preferred backend fails."
-        );
-        _keepDownloadedModels = configFile.Bind(
-            "Worker", "KeepDownloadedModels", true,
-            "Whether model files should be retained by default when switching models."
-        );
-        _deleteOldModelOnSwitch = configFile.Bind(
-            "Worker", "DeleteOldModelOnSwitch", false,
-            "Whether the previous active model should be deleted automatically after a successful switch."
         );
         _workerAutoRestart = configFile.Bind(
             "Worker", "AutoRestart", true, "Whether the mod may attempt bounded worker auto-restart after failure."
@@ -125,8 +115,6 @@ internal sealed class TranscriptionConfigStore {
             _workerExecutablePath.Value,
             _backend.Value,
             _fallbackToCpu.Value,
-            _keepDownloadedModels.Value,
-            _deleteOldModelOnSwitch.Value,
             _workerAutoRestart.Value,
             _workerThreadCount.Value,
             _workerStartupTimeoutMs.Value,
@@ -149,8 +137,6 @@ internal sealed class TranscriptionConfigStore {
             Language = _language.Value,
             FallbackToCpu = _fallbackToCpu.Value,
             WorkerAutoRestart = _workerAutoRestart.Value,
-            KeepDownloadedModels = _keepDownloadedModels.Value,
-            DeleteOldModelOnSwitch = _deleteOldModelOnSwitch.Value,
             WorkerThreadCount = _workerThreadCount.Value,
             WorkerStartupTimeoutMs = _workerStartupTimeoutMs.Value,
             WorkerRequestTimeoutMs = _workerRequestTimeoutMs.Value,
@@ -164,8 +150,6 @@ internal sealed class TranscriptionConfigStore {
         _language.Value = string.IsNullOrWhiteSpace(settings.Language) ? "en-US" : settings.Language.Trim();
         _fallbackToCpu.Value = settings.FallbackToCpu;
         _workerAutoRestart.Value = settings.WorkerAutoRestart;
-        _keepDownloadedModels.Value = settings.KeepDownloadedModels;
-        _deleteOldModelOnSwitch.Value = settings.DeleteOldModelOnSwitch;
         _workerThreadCount.Value = Clamp(settings.WorkerThreadCount, 1, 16);
         _workerStartupTimeoutMs.Value = Clamp(settings.WorkerStartupTimeoutMs, 1000, 60000);
         _workerRequestTimeoutMs.Value = Clamp(settings.WorkerRequestTimeoutMs, 500, 60000);

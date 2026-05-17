@@ -12,7 +12,6 @@ internal sealed class ModelInfoSnapshot {
     public ModelInfoSnapshot(
         TranscriptionModelPreset preset,
         string displayName,
-        string fileName,
         string fullPath,
         long approximateSizeBytes,
         bool isMultilingual,
@@ -20,11 +19,11 @@ internal sealed class ModelInfoSnapshot {
         bool isActive,
         string summary,
         bool isRecommendedLowCost,
-        string downloadUrl
+        int sortOrder,
+        string latencyProfile
     ) {
         Preset = preset;
         DisplayName = displayName;
-        FileName = fileName;
         FullPath = fullPath;
         ApproximateSizeBytes = approximateSizeBytes;
         IsMultilingual = isMultilingual;
@@ -32,14 +31,13 @@ internal sealed class ModelInfoSnapshot {
         IsActive = isActive;
         Summary = summary;
         IsRecommendedLowCost = isRecommendedLowCost;
-        DownloadUrl = downloadUrl;
+        SortOrder = sortOrder;
+        LatencyProfile = latencyProfile;
     }
 
     public TranscriptionModelPreset Preset { get; }
 
     public string DisplayName { get; }
-
-    public string FileName { get; }
 
     public string FullPath { get; }
 
@@ -55,5 +53,7 @@ internal sealed class ModelInfoSnapshot {
 
     public bool IsRecommendedLowCost { get; }
 
-    public string DownloadUrl { get; }
+    public int SortOrder { get; }
+
+    public string LatencyProfile { get; }
 }

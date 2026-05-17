@@ -339,14 +339,16 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                     );
                 }
 
-                if (sample.TranscriptionWorkPercent.HasValue) {
-                    hasTranscriptionWorkSamples = true;
-                    var workHeight = inner.height * Mathf.Clamp01(sample.TranscriptionWorkPercent.Value / 100f);
-                    DrawRect(
-                        new Rect(x + widthPerSample * 0.42f, baseline - workHeight, widthPerSample * 0.62f, workHeight),
-                        new Color(0.96f, 0.62f, 0.34f, 0.72f)
-                    );
+                if (!sample.TranscriptionWorkPercent.HasValue) {
+                    continue;
                 }
+
+                hasTranscriptionWorkSamples = true;
+                var workHeight = inner.height * Mathf.Clamp01(sample.TranscriptionWorkPercent.Value / 100f);
+                DrawRect(
+                    new Rect(x + widthPerSample * 0.42f, baseline - workHeight, widthPerSample * 0.62f, workHeight),
+                    new Color(0.96f, 0.62f, 0.34f, 0.72f)
+                );
             }
 
             if (!hasWorkerCpuSamples && !hasTranscriptionWorkSamples) {
@@ -442,6 +444,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             GUILayout.BeginHorizontal();
             GUILayout.Label(model.IsMultilingual ? "Multi" : "English", _tinyMutedStyle, GUILayout.Width(58f));
             GUILayout.Label(FormatBytes(model.ApproximateSizeBytes), _tinyMutedStyle, GUILayout.Width(70f));
+            GUILayout.Label(model.LatencyProfile, _tinyMutedStyle, GUILayout.Width(82f));
 
             if (model.IsRecommendedLowCost) {
                 GUILayout.Label("Recommended low-cost", _tinyMutedStyle);
@@ -570,10 +573,9 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
 
             DrawSettingsGroup(
                 "Storage", () => {
-                    _editableSettings.DeleteOldModelOnSwitch = DrawToggle(
-                        _editableSettings.DeleteOldModelOnSwitch,
-                        "Delete old model on switch",
-                        "Keep this as the single model retention toggle. Disabled means downloaded models are retained."
+                    GUILayout.Label(
+                        "Downloaded model files stay on disk until you explicitly delete them from the Models tab.",
+                        _tinyMutedStyle
                     );
                 }
             );
@@ -637,6 +639,12 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                         downloadSnapshot.TotalBytes.HasValue
                             ? FormatBytes(downloadSnapshot.TotalBytes.Value)
                             : "Unknown"
+                    );
+                    DrawKeyValue(
+                        "Saved Path",
+                        string.IsNullOrWhiteSpace(downloadSnapshot.TargetPath)
+                            ? "Unknown"
+                            : downloadSnapshot.TargetPath!
                     );
                 }
             );
@@ -782,10 +790,12 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                 GUILayout.Label(status.LastWarning, _warningStyle);
             }
 
-            if (!string.IsNullOrWhiteSpace(status.LastError)) {
-                GUILayout.Space(8f);
-                GUILayout.Label(status.LastError, _errorStyle);
+            if (string.IsNullOrWhiteSpace(status.LastError)) {
+                return;
             }
+
+            GUILayout.Space(8f);
+            GUILayout.Label(status.LastError, _errorStyle);
         }
 
         private void SamplePerformanceMetrics(WorkerStatusSnapshot status) {
@@ -803,7 +813,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             return null;
         }
 
-        private float? TryGetTranscriptionWorkPercent(WorkerStatusSnapshot status) {
+        private static float? TryGetTranscriptionWorkPercent(WorkerStatusSnapshot status) {
             if (status.TranscriptionWorkPercent.HasValue) {
                 return Mathf.Clamp(status.TranscriptionWorkPercent.Value, 0f, 100f);
             }
@@ -852,7 +862,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
 
         private void StartModelDownload(ModelInfoSnapshot model) {
             if (_controlSurface!.TryStartModelDownload(model.Preset, out var errorMessage)) {
-                ActionResult = $"Started downloading '{model.DisplayName}'.";
+                ActionResult = $"Started downloading '{model.DisplayName}' to '{model.FullPath}'.";
             } else {
                 ActionResult = errorMessage ?? "Unable to start the selected model download.";
             }
@@ -910,11 +920,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
         }
 
         private ModelInfoSnapshot? GetSelectedModel() {
-            if (_models.Count == 0) {
-                return null;
-            }
-
-            return _models[Mathf.Clamp(_selectedModelIndex, 0, _models.Count - 1)];
+            return _models.Count == 0 ? null : _models[Mathf.Clamp(_selectedModelIndex, 0, _models.Count - 1)];
         }
 
         private void EnsureStyles() {
@@ -1138,7 +1144,9 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             }
 
             if (snapshot.IsCompleted) {
-                return $"{snapshot.DisplayName}: complete";
+                return string.IsNullOrWhiteSpace(snapshot.TargetPath)
+                    ? $"{snapshot.DisplayName}: complete"
+                    : $"{snapshot.DisplayName}: saved to {snapshot.TargetPath}";
             }
 
             return string.IsNullOrWhiteSpace(snapshot.Message) ? "Idle" : snapshot.Message!;
@@ -1149,11 +1157,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                 return $"{finalLatencyMs.Value:F0} ms";
             }
 
-            if (requestLatencyMs.HasValue) {
-                return $"{requestLatencyMs.Value:F0} ms";
-            }
-
-            return "No data";
+            return requestLatencyMs.HasValue ? $"{requestLatencyMs.Value:F0} ms" : "No data";
         }
 
         private static string FormatLatency(double? requestLatencyMs, double? finalLatencyMs) {

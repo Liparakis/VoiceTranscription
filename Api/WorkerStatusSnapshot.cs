@@ -1,5 +1,3 @@
-using System;
-
 namespace VoiceTranscription.Api;
 
 /// <summary>
@@ -21,7 +19,6 @@ public sealed class WorkerStatusSnapshot {
         string? lastWarning,
         double? lastRequestLatencyMs,
         double? lastFinalLatencyMs,
-        DateTime updatedAtUtc,
         int? workerProcessId,
         float? transcriptionWorkPercent,
         bool isWorkerBusy
@@ -37,7 +34,6 @@ public sealed class WorkerStatusSnapshot {
         LastWarning = lastWarning;
         LastRequestLatencyMs = lastRequestLatencyMs;
         LastFinalLatencyMs = lastFinalLatencyMs;
-        UpdatedAtUtc = updatedAtUtc;
         WorkerProcessId = workerProcessId;
         TranscriptionWorkPercent = transcriptionWorkPercent;
         IsWorkerBusy = isWorkerBusy;
@@ -97,11 +93,6 @@ public sealed class WorkerStatusSnapshot {
     /// Gets the most recent final transcription latency in milliseconds.
     /// </summary>
     public double? LastFinalLatencyMs { get; }
-
-    /// <summary>
-    /// Gets the UTC timestamp for this snapshot.
-    /// </summary>
-    public DateTime UpdatedAtUtc { get; }
 
     /// <summary>
     /// Gets the external worker process id when available.

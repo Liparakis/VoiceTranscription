@@ -472,7 +472,6 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
             lastWarning,
             lastRequestLatencyMs,
             lastFinalLatencyMs,
-            DateTime.UtcNow,
             _workerProcess?.ProcessId,
             _activeRequestCount > 0 ? 100f : 0f,
             _activeRequestCount > 0

@@ -16,8 +16,6 @@ public sealed class TranscriptionConfig {
         string workerExecutablePath,
         TranscriptionBackend backend,
         bool fallbackToCpu,
-        bool keepDownloadedModels,
-        bool deleteOldModelOnSwitch,
         bool workerAutoRestart,
         int workerThreadCount,
         int workerStartupTimeoutMs,
@@ -39,8 +37,6 @@ public sealed class TranscriptionConfig {
         WorkerExecutablePath = workerExecutablePath;
         Backend = backend;
         FallbackToCpu = fallbackToCpu;
-        KeepDownloadedModels = keepDownloadedModels;
-        DeleteOldModelOnSwitch = deleteOldModelOnSwitch;
         WorkerAutoRestart = workerAutoRestart;
         WorkerThreadCount = workerThreadCount;
         WorkerStartupTimeoutMs = workerStartupTimeoutMs;
@@ -94,16 +90,6 @@ public sealed class TranscriptionConfig {
     /// Gets a value indicating whether CPU fallback is allowed when a preferred GPU backend fails.
     /// </summary>
     public bool FallbackToCpu { get; }
-
-    /// <summary>
-    /// Gets a value indicating whether downloaded models should be retained by default.
-    /// </summary>
-    public bool KeepDownloadedModels { get; }
-
-    /// <summary>
-    /// Gets a value indicating whether the previous model should be deleted automatically after switching.
-    /// </summary>
-    public bool DeleteOldModelOnSwitch { get; }
 
     /// <summary>
     /// Gets a value indicating whether the worker may attempt bounded auto-restart after failure.

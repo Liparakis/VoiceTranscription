@@ -73,10 +73,6 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
         _provider.ApplyModelAndBackendChange(model.Preset, model.FullPath, backend);
         _configStore.SaveWorkerSelection(model.Preset, model.FullPath, backend);
 
-        if (_configStore.GetUiEditableSettings().DeleteOldModelOnSwitch) {
-            _modelManager.DeleteUnusedModels(model.FullPath);
-        }
-
         errorMessage = null;
         return true;
     }

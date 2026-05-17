@@ -17,7 +17,7 @@ internal sealed class ModelManager {
     private static readonly HttpClient HttpClient = new();
     private readonly string _modelDirectory;
     private readonly object _downloadSync = new();
-    private ModelDownloadSnapshot _downloadSnapshot = new(false, false, null, string.Empty, 0, null, null);
+    private ModelDownloadSnapshot _downloadSnapshot = new(false, false, string.Empty, null, 0, null, null);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ModelManager"/> class.
@@ -33,13 +33,17 @@ internal sealed class ModelManager {
         var normalizedActivePath = NormalizePath(activeModelPath);
 
         return (from entry in ModelCatalog.GetEntries()
-            let fullPath = Path.Combine(_modelDirectory, entry.FileName)
-            select new ModelInfoSnapshot(
-                entry.Preset, entry.DisplayName, entry.FileName, fullPath, entry.ApproximateSizeBytes,
-                entry.IsMultilingual, File.Exists(fullPath),
-                string.Equals(NormalizePath(fullPath), normalizedActivePath, StringComparison.OrdinalIgnoreCase),
-                entry.Summary, entry.IsRecommendedLowCost, entry.DownloadUrl
-            )).ToList();
+                let fullPath = Path.Combine(_modelDirectory, entry.FileName)
+                select new ModelInfoSnapshot(
+                    entry.Preset, entry.DisplayName, fullPath, entry.ApproximateSizeBytes,
+                    entry.IsMultilingual, File.Exists(fullPath),
+                    string.Equals(NormalizePath(fullPath), normalizedActivePath, StringComparison.OrdinalIgnoreCase),
+                    entry.Summary, entry.IsRecommendedLowCost, entry.SortOrder, entry.LatencyProfile
+                )).OrderByDescending(model => model.IsActive)
+                  .ThenBy(model => model.SortOrder)
+                  .ThenByDescending(model => model.IsAvailableLocally)
+                  .ThenBy(model => model.DisplayName, StringComparer.OrdinalIgnoreCase)
+                  .ToList();
     }
 
     /// <summary>
@@ -157,7 +161,8 @@ internal sealed class ModelManager {
             }
 
             _downloadSnapshot = new ModelDownloadSnapshot(
-                true, false, entry.Preset, entry.DisplayName, 0, entry.ApproximateSizeBytes, "Starting download..."
+                true, false, entry.DisplayName, targetPath, 0, entry.ApproximateSizeBytes,
+                "Starting download..."
             );
         }
 
@@ -224,10 +229,13 @@ internal sealed class ModelManager {
                 received += read;
                 SetDownloadSnapshot(
                     new ModelDownloadSnapshot(
-                        true, false, entry.Preset, entry.DisplayName, received, totalBytes, "Downloading..."
+                        true, false, entry.DisplayName, targetPath, received, totalBytes,
+                        "Downloading..."
                     )
                 );
             }
+
+            await output.FlushAsync().ConfigureAwait(false);
 
             if (File.Exists(targetPath)) {
                 File.Delete(targetPath);
@@ -236,14 +244,15 @@ internal sealed class ModelManager {
             File.Move(tempPath, targetPath);
             SetDownloadSnapshot(
                 new ModelDownloadSnapshot(
-                    false, true, entry.Preset, entry.DisplayName, totalBytes, totalBytes, "Download complete."
+                    false, true, entry.DisplayName, targetPath, totalBytes, totalBytes,
+                    "Download complete."
                 )
             );
         } catch (Exception exception) {
             TryDelete(tempPath);
             SetDownloadSnapshot(
                 new ModelDownloadSnapshot(
-                    false, false, entry.Preset, entry.DisplayName, 0, entry.ApproximateSizeBytes,
+                    false, false, entry.DisplayName, targetPath, 0, entry.ApproximateSizeBytes,
                     $"Download failed: {exception.Message}"
                 )
             );

@@ -1,5 +1,3 @@
-using VoiceTranscription.Api;
-
 namespace VoiceTranscription.ModelManagement;
 
 /// <summary>
@@ -9,16 +7,16 @@ internal sealed class ModelDownloadSnapshot {
     public ModelDownloadSnapshot(
         bool isActive,
         bool isCompleted,
-        TranscriptionModelPreset? preset,
         string displayName,
+        string? targetPath,
         long bytesReceived,
         long? totalBytes,
         string? message
     ) {
         IsActive = isActive;
         IsCompleted = isCompleted;
-        Preset = preset;
         DisplayName = displayName;
+        TargetPath = targetPath;
         BytesReceived = bytesReceived;
         TotalBytes = totalBytes;
         Message = message;
@@ -28,9 +26,9 @@ internal sealed class ModelDownloadSnapshot {
 
     public bool IsCompleted { get; }
 
-    public TranscriptionModelPreset? Preset { get; }
-
     public string DisplayName { get; }
+
+    public string? TargetPath { get; }
 
     public long BytesReceived { get; }
 

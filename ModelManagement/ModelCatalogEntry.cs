@@ -17,7 +17,9 @@ internal sealed class ModelCatalogEntry {
         bool isMultilingual,
         string summary,
         bool isRecommendedLowCost,
-        string downloadUrl
+        string downloadUrl,
+        int sortOrder,
+        string latencyProfile
     ) {
         Preset = preset;
         DisplayName = displayName;
@@ -27,6 +29,8 @@ internal sealed class ModelCatalogEntry {
         Summary = summary;
         IsRecommendedLowCost = isRecommendedLowCost;
         DownloadUrl = downloadUrl;
+        SortOrder = sortOrder;
+        LatencyProfile = latencyProfile;
     }
 
     public TranscriptionModelPreset Preset { get; }
@@ -44,4 +48,8 @@ internal sealed class ModelCatalogEntry {
     public bool IsRecommendedLowCost { get; }
 
     public string DownloadUrl { get; }
+
+    public int SortOrder { get; }
+
+    public string LatencyProfile { get; }
 }
