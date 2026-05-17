@@ -137,7 +137,7 @@ internal sealed class TranscriptionService : ITranscriptionService
     public void PublishWorkerStatus(WorkerStatusSnapshot snapshot)
     {
         Volatile.Write(ref _workerStatus, snapshot);
-        IsAvailable = snapshot.State == WorkerLifecycleState.Running || snapshot.State == WorkerLifecycleState.Degraded;
+        IsAvailable = snapshot.State is WorkerLifecycleState.Running or WorkerLifecycleState.Degraded;
         var eventArgs = new WorkerStatusChangedEvent(snapshot);
         Dispatch(observer => observer.OnWorkerStatusChanged(eventArgs));
     }

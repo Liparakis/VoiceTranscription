@@ -12,13 +12,11 @@ namespace VoiceTranscription.UI;
 /// <summary>
 /// Runtime control panel for worker status, model management, and editable config.
 /// </summary>
-internal sealed class TranscriptionDebugPanel : IDisposable
-{
+internal sealed class TranscriptionDebugPanel : IDisposable {
     private readonly GameObject _hostObject;
     private readonly PanelBehaviour _behaviour;
 
-    public TranscriptionDebugPanel(ITranscriptionControlSurface controlSurface, ManualLogSource logger)
-    {
+    public TranscriptionDebugPanel(ITranscriptionControlSurface controlSurface, ManualLogSource logger) {
         _hostObject = new GameObject("VoiceTranscription.DebugPanel");
         UnityEngine.Object.DontDestroyOnLoad(_hostObject);
 
@@ -26,23 +24,18 @@ internal sealed class TranscriptionDebugPanel : IDisposable
         _behaviour.Initialize(controlSurface, logger);
     }
 
-    public void Update()
-    {
+    public void Update() {
         _behaviour.HandleUpdate();
     }
 
-    public void Dispose()
-    {
-        if (_hostObject != null)
-        {
+    public void Dispose() {
+        if (_hostObject != null) {
             UnityEngine.Object.Destroy(_hostObject);
         }
     }
 
-    private sealed class PanelBehaviour : MonoBehaviour
-    {
-        private enum PanelTab
-        {
+    private sealed class PanelBehaviour : MonoBehaviour {
+        private enum PanelTab {
             Overview,
             Models,
             Settings,
@@ -58,12 +51,13 @@ internal sealed class TranscriptionDebugPanel : IDisposable
         private const float GraphHeight = 148f;
 
         private readonly List<ModelInfoSnapshot> _models = [];
-        private readonly List<TranscriptionBackend> _backendChoices =
-        [
+
+        private readonly List<TranscriptionBackend> _backendChoices = [
             TranscriptionBackend.Cpu,
             TranscriptionBackend.Vulkan,
             TranscriptionBackend.Auto
         ];
+
         private readonly PerformanceRingBuffer _performanceHistory = new(96);
 
         private ITranscriptionControlSurface? _controlSurface;
@@ -77,7 +71,17 @@ internal sealed class TranscriptionDebugPanel : IDisposable
         private float _nextRefreshAtUnscaledTime;
         private int _selectedModelIndex = -1;
         private int _selectedBackendIndex;
-        private string? _actionResult;
+        private string? _actionResultValue;
+        private float _actionResultTime;
+
+        private string? ActionResult {
+            get => _actionResultValue;
+            set {
+                _actionResultValue = value;
+                _actionResultTime = Time.unscaledTime;
+            }
+        }
+
         private PanelTab _activeTab;
         private UiEditableTranscriptionSettings _editableSettings = new();
         private float? _lastWorkerCpuPercent;
@@ -94,7 +98,6 @@ internal sealed class TranscriptionDebugPanel : IDisposable
         private GUIStyle? _selectedSidebarButtonStyle;
         private GUIStyle? _panelStyle;
         private GUIStyle? _sectionStyle;
-        private GUIStyle? _bodyStyle;
         private GUIStyle? _mutedStyle;
         private GUIStyle? _tinyMutedStyle;
         private GUIStyle? _warningStyle;
@@ -108,45 +111,36 @@ internal sealed class TranscriptionDebugPanel : IDisposable
         private GUIStyle? _pillStyle;
         private GUIStyle? _keyStyle;
         private GUIStyle? _valueStyle;
-        private GUIStyle? _textFieldStyle;
 
-        public void Initialize(ITranscriptionControlSurface controlSurface, ManualLogSource logger)
-        {
+        public void Initialize(ITranscriptionControlSurface controlSurface, ManualLogSource logger) {
             _controlSurface = controlSurface;
             _logger = logger;
             RefreshState(forceModelRefresh: true, forceSettingsRefresh: true);
         }
 
-        public void HandleUpdate()
-        {
-            if (Input.GetKeyDown(KeyCode.F8))
-            {
+        public void HandleUpdate() {
+            if (Input.GetKeyDown(KeyCode.F8)) {
                 _visible = !_visible;
                 _logger?.LogInfo($"VoiceTranscription panel {(_visible ? "shown" : "hidden")}.");
             }
 
-            if (_controlSurface == null)
-            {
+            if (_controlSurface == null) {
                 return;
             }
 
-            if (Time.unscaledTime >= _nextRefreshAtUnscaledTime)
-            {
+            if (Time.unscaledTime >= _nextRefreshAtUnscaledTime) {
                 _nextRefreshAtUnscaledTime = Time.unscaledTime + RefreshIntervalSeconds;
                 RefreshState(forceModelRefresh: false, forceSettingsRefresh: false);
             }
 
-            if (Time.unscaledTime >= _nextPerformanceSampleAtUnscaledTime)
-            {
+            if (Time.unscaledTime >= _nextPerformanceSampleAtUnscaledTime) {
                 _nextPerformanceSampleAtUnscaledTime = Time.unscaledTime + PerformanceSampleIntervalSeconds;
                 SamplePerformanceMetrics(_controlSurface.GetWorkerStatus());
             }
         }
 
-        private void OnGUI()
-        {
-            if (!_visible || _controlSurface == null)
-            {
+        private void OnGUI() {
+            if (!_visible || _controlSurface == null) {
                 return;
             }
 
@@ -156,8 +150,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             _windowRect = GUI.Window(GetInstanceID(), _windowRect, DrawWindow, GUIContent.none, _windowStyle);
         }
 
-        private void DrawWindow(int windowId)
-        {
+        private void DrawWindow(int windowId) {
             var status = _controlSurface!.GetWorkerStatus();
             var downloadSnapshot = _controlSurface.GetModelDownloadSnapshot();
 
@@ -176,8 +169,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUI.DragWindow(new Rect(0f, 0f, _windowRect.width, 32f));
         }
 
-        private void DrawHeader(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
+        private void DrawHeader(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
             GUILayout.BeginVertical(_panelStyle);
             GUILayout.BeginHorizontal();
 
@@ -193,17 +185,32 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.Space(8f);
             DrawContextActions(status, downloadSnapshot);
 
-            if (!string.IsNullOrWhiteSpace(_actionResult))
-            {
-                GUILayout.Space(4f);
-                GUILayout.Label(_actionResult, _tinyMutedStyle);
+            GUILayout.Space(4f);
+            var alpha = 0f;
+            if (!string.IsNullOrWhiteSpace(ActionResult)) {
+                var age = Time.unscaledTime - _actionResultTime;
+                alpha = Mathf.Clamp01(1f - (age - 3f) / 2f);
+                if (alpha <= 0f) {
+                    _actionResultValue = null;
+                }
+            }
+
+            if (alpha > 0f) {
+                var previousColor = GUI.contentColor;
+                GUI.contentColor = new Color(
+                    previousColor.r, previousColor.g, previousColor.b,
+                    previousColor.a * alpha
+                );
+                GUILayout.Label(ActionResult, _tinyMutedStyle);
+                GUI.contentColor = previousColor;
+            } else {
+                GUILayout.Label(" ", _tinyMutedStyle);
             }
 
             GUILayout.EndVertical();
         }
 
-        private void DrawSidebar()
-        {
+        private void DrawSidebar() {
             GUILayout.BeginVertical(_panelStyle, GUILayout.Width(SidebarWidth), GUILayout.Height(ContentHeight));
             GUILayout.Label("Panel", _sectionStyle);
             GUILayout.Space(5f);
@@ -217,12 +224,10 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndVertical();
         }
 
-        private void DrawContent(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
+        private void DrawContent(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
             GUILayout.BeginVertical(_panelStyle, GUILayout.Height(ContentHeight));
 
-            switch (_activeTab)
-            {
+            switch (_activeTab) {
                 case PanelTab.Overview:
                     DrawOverviewTab(status, downloadSnapshot);
                     break;
@@ -240,8 +245,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndVertical();
         }
 
-        private void DrawOverviewTab(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
+        private void DrawOverviewTab(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
             GUILayout.Label("Overview", _sectionStyle);
             GUILayout.Label("Live performance first. Raw worker details live in Diagnostics.", _mutedStyle);
             GUILayout.Space(8f);
@@ -250,26 +254,41 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.Space(8f);
 
             GUILayout.BeginHorizontal();
-            DrawSmallMetric("Worker CPU", FormatPercent(_lastWorkerCpuPercent), BuildWorkerCpuSubtitle(status), new Color(0.42f, 0.78f, 0.96f));
-            DrawSmallMetric("Transcription Work", FormatPercent(_lastTranscriptionWorkPercent), BuildTranscriptionWorkSubtitle(status), new Color(0.96f, 0.62f, 0.34f));
+            DrawSmallMetric(
+                "Worker CPU", FormatPercent(_lastWorkerCpuPercent), BuildWorkerCpuSubtitle(status),
+                new Color(0.42f, 0.78f, 0.96f)
+            );
+            DrawSmallMetric(
+                "Transcription Work", FormatPercent(_lastTranscriptionWorkPercent),
+                BuildTranscriptionWorkSubtitle(status), new Color(0.96f, 0.62f, 0.34f)
+            );
             GUILayout.EndHorizontal();
 
             GUILayout.Space(6f);
             GUILayout.BeginHorizontal();
-            DrawSmallMetric("Latency", FormatCompactLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs), FormatLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs), new Color(0.72f, 0.66f, 0.96f));
-            DrawSmallMetric("Active Model", status.ActiveModelPreset.ToString(), $"{status.ActualBackend} | {(status.PartialsEnabled ? "partials" : "finals only")}", new Color(0.55f, 0.77f, 0.42f));
+            DrawSmallMetric(
+                "Latency", FormatCompactLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs),
+                FormatLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs), new Color(0.72f, 0.66f, 0.96f)
+            );
+            DrawSmallMetric(
+                "Active Model", status.ActiveModelPreset.ToString(),
+                $"{status.ActualBackend} | {(status.PartialsEnabled ? "partials" : "finals only")}",
+                new Color(0.55f, 0.77f, 0.42f)
+            );
             GUILayout.EndHorizontal();
 
             DrawMessages(status);
         }
 
-        private void DrawPerformanceGraph(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
+        private void DrawPerformanceGraph(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
             GUILayout.BeginVertical(_cardStyle);
             GUILayout.BeginHorizontal();
             GUILayout.BeginVertical();
             GUILayout.Label("Worker CPU / Transcription Work", _sectionStyle);
-            GUILayout.Label("Uses real worker metrics only. No game-process CPU and no latency fake-load.", _tinyMutedStyle);
+            GUILayout.Label(
+                "Uses real worker metrics only. No game-process CPU and no latency fake-load.",
+                _tinyMutedStyle
+            );
             GUILayout.EndVertical();
             GUILayout.FlexibleSpace();
             DrawGraphLegend("Worker CPU", new Color(0.42f, 0.78f, 0.96f));
@@ -280,13 +299,10 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             DrawGraphBackground(graphRect);
             DrawPerformanceSamples(graphRect);
 
-            if (downloadSnapshot.IsActive)
-            {
+            if (downloadSnapshot.IsActive) {
                 GUILayout.Space(6f);
                 DrawDownloadProgress(downloadSnapshot);
-            }
-            else
-            {
+            } else {
                 GUILayout.Space(6f);
                 GUILayout.Label(BuildRuntimeLine(status), _mutedStyle);
             }
@@ -294,11 +310,9 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndVertical();
         }
 
-        private void DrawPerformanceSamples(Rect graphRect)
-        {
+        private void DrawPerformanceSamples(Rect graphRect) {
             var count = _performanceHistory.Count;
-            if (count == 0)
-            {
+            if (count == 0) {
                 GUI.Label(graphRect, "No performance samples yet.", _mutedStyle);
                 return;
             }
@@ -309,45 +323,45 @@ internal sealed class TranscriptionDebugPanel : IDisposable
 
             var hasWorkerCpuSamples = false;
             var hasTranscriptionWorkSamples = false;
-            for (var index = 0; index < count; index++)
-            {
+            for (var index = 0; index < count; index++) {
                 var sample = _performanceHistory.GetFromOldest(index);
                 var x = inner.xMax - ((count - index) * widthPerSample);
-                if (x < inner.x)
-                {
+                if (x < inner.x) {
                     continue;
                 }
 
-                if (sample.WorkerCpuPercent.HasValue)
-                {
+                if (sample.WorkerCpuPercent.HasValue) {
                     hasWorkerCpuSamples = true;
                     var cpuHeight = inner.height * Mathf.Clamp01(sample.WorkerCpuPercent.Value / 100f);
-                    DrawRect(new Rect(x, baseline - cpuHeight, widthPerSample * 0.62f, cpuHeight), new Color(0.42f, 0.78f, 0.96f, 0.72f));
+                    DrawRect(
+                        new Rect(x, baseline - cpuHeight, widthPerSample * 0.62f, cpuHeight),
+                        new Color(0.42f, 0.78f, 0.96f, 0.72f)
+                    );
                 }
 
-                if (sample.TranscriptionWorkPercent.HasValue)
-                {
+                if (sample.TranscriptionWorkPercent.HasValue) {
                     hasTranscriptionWorkSamples = true;
                     var workHeight = inner.height * Mathf.Clamp01(sample.TranscriptionWorkPercent.Value / 100f);
-                    DrawRect(new Rect(x + widthPerSample * 0.42f, baseline - workHeight, widthPerSample * 0.62f, workHeight), new Color(0.96f, 0.62f, 0.34f, 0.72f));
+                    DrawRect(
+                        new Rect(x + widthPerSample * 0.42f, baseline - workHeight, widthPerSample * 0.62f, workHeight),
+                        new Color(0.96f, 0.62f, 0.34f, 0.72f)
+                    );
                 }
             }
 
-            if (!hasWorkerCpuSamples && !hasTranscriptionWorkSamples)
-            {
+            if (!hasWorkerCpuSamples && !hasTranscriptionWorkSamples) {
                 GUI.Label(
                     new Rect(inner.x + 8f, inner.y + 8f, inner.width - 16f, inner.height - 16f),
                     "No worker performance metrics exposed yet. Add WorkerProcessId or WorkerCpuPercent, plus TranscriptionWorkPercent/WorkerBusy to WorkerStatusSnapshot or a dedicated performance snapshot.",
-                    _mutedStyle);
+                    _mutedStyle
+                );
             }
         }
 
-        private void DrawGraphBackground(Rect rect)
-        {
+        private void DrawGraphBackground(Rect rect) {
             DrawRect(rect, new Color(0f, 0f, 0f, 0.25f));
 
-            for (var line = 1; line < 4; line++)
-            {
+            for (var line = 1; line < 4; line++) {
                 var y = rect.y + (rect.height * line / 4f);
                 DrawRect(new Rect(rect.x, y, rect.width, 1f), new Color(1f, 1f, 1f, 0.08f));
             }
@@ -355,8 +369,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUI.Box(rect, GUIContent.none);
         }
 
-        private void DrawGraphLegend(string label, Color color)
-        {
+        private void DrawGraphLegend(string label, Color color) {
             GUILayout.BeginHorizontal(GUILayout.Width(92f));
             var rect = GUILayoutUtility.GetRect(10f, 10f, GUILayout.Width(10f), GUILayout.Height(10f));
             DrawRect(rect, color);
@@ -364,8 +377,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndHorizontal();
         }
 
-        private void DrawSmallMetric(string title, string value, string subtitle, Color color)
-        {
+        private void DrawSmallMetric(string title, string value, string subtitle, Color color) {
             GUILayout.BeginVertical(_cardStyle, GUILayout.Height(62f));
             GUILayout.Label(title, _tinyMutedStyle);
             var previousColor = GUI.contentColor;
@@ -376,21 +388,21 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndVertical();
         }
 
-        private void DrawModelsTab(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
+        private void DrawModelsTab(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
             GUILayout.Label("Models", _sectionStyle);
-            GUILayout.Label("Actions live inside each card now, so the bottom cannot hang outside the panel.", _mutedStyle);
+            GUILayout.Label(
+                "Actions live inside each card now, so the bottom cannot hang outside the panel.",
+                _mutedStyle
+            );
             GUILayout.Space(8f);
 
-            if (_models.Count == 0)
-            {
+            if (_models.Count == 0) {
                 GUILayout.Label("No known models were discovered.", _warningStyle);
                 return;
             }
 
             _modelScrollPosition = GUILayout.BeginScrollView(_modelScrollPosition, GUILayout.Height(354f));
-            for (var index = 0; index < _models.Count; index++)
-            {
+            for (var index = 0; index < _models.Count; index++) {
                 DrawModelCard(index, _models[index], status, downloadSnapshot);
                 GUILayout.Space(7f);
             }
@@ -401,8 +413,12 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             DrawBackendPicker(status);
         }
 
-        private void DrawModelCard(int index, ModelInfoSnapshot model, WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
+        private void DrawModelCard(
+            int index,
+            ModelInfoSnapshot model,
+            WorkerStatusSnapshot status,
+            ModelDownloadSnapshot downloadSnapshot
+        ) {
             var isSelected = index == _selectedModelIndex;
             var isActive = status.ActiveModelPreset == model.Preset;
             var isDownloading = IsDownloadForModel(downloadSnapshot, model);
@@ -416,7 +432,10 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndVertical();
 
             GUILayout.FlexibleSpace();
-            DrawStatePill(BuildModelPill(model, isActive, isDownloading), GetModelPillColor(model, isActive, isDownloading));
+            DrawStatePill(
+                BuildModelPill(model, isActive, isDownloading),
+                GetModelPillColor(model, isActive, isDownloading)
+            );
             GUILayout.EndHorizontal();
 
             GUILayout.Space(5f);
@@ -424,8 +443,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.Label(model.IsMultilingual ? "Multi" : "English", _tinyMutedStyle, GUILayout.Width(58f));
             GUILayout.Label(FormatBytes(model.ApproximateSizeBytes), _tinyMutedStyle, GUILayout.Width(70f));
 
-            if (model.IsRecommendedLowCost)
-            {
+            if (model.IsRecommendedLowCost) {
                 GUILayout.Label("Recommended low-cost", _tinyMutedStyle);
             }
 
@@ -434,40 +452,41 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.Space(5f);
             GUILayout.BeginHorizontal();
 
-            if (GUILayout.Button(isSelected ? "Selected" : "Select", isSelected ? _selectedButtonStyle : _buttonStyle, GUILayout.Width(78f), GUILayout.Height(28f)))
-            {
+            GUI.enabled = model.IsAvailableLocally;
+            if (GUILayout.Button(
+                    isSelected ? "Selected" : "Select", isSelected ? _selectedButtonStyle : _buttonStyle,
+                    GUILayout.Width(78f), GUILayout.Height(28f)
+                )) {
                 _selectedModelIndex = index;
+                if (!isActive) {
+                    ApplySelection();
+                }
             }
 
-            GUI.enabled = isSelected && !isActive && model.IsAvailableLocally;
-            if (GUILayout.Button("Apply", _primaryButtonStyle, GUILayout.Width(68f), GUILayout.Height(28f)))
-            {
-                ApplySelection();
-            }
             GUI.enabled = true;
 
             GUI.enabled = !model.IsAvailableLocally && !downloadSnapshot.IsActive;
-            if (GUILayout.Button("Download", _buttonStyle, GUILayout.Width(88f), GUILayout.Height(28f)))
-            {
+            if (GUILayout.Button("Download", _buttonStyle, GUILayout.Width(88f), GUILayout.Height(28f))) {
                 _selectedModelIndex = index;
                 StartModelDownload(model);
             }
+
             GUI.enabled = true;
 
-            GUI.enabled = isSelected && !isActive;
-            if (GUILayout.Button("Trash", _buttonStyle, GUILayout.Width(68f), GUILayout.Height(28f)))
-            {
-                if (_controlSurface!.TryDeleteModel(model.Preset, out var errorMessage))
-                {
-                    _actionResult = $"Deleted '{model.DisplayName}'.";
-                }
-                else
-                {
-                    _actionResult = errorMessage ?? $"Failed to delete '{model.DisplayName}'.";
+            GUI.enabled = !isActive && model.IsAvailableLocally && !isDownloading;
+            if (GUILayout.Button("Trash", _buttonStyle, GUILayout.Width(68f), GUILayout.Height(28f))) {
+                if (_controlSurface!.TryDeleteModel(model.Preset, out var errorMessage)) {
+                    ActionResult = $"Deleted '{model.DisplayName}'.";
+                    if (index == _selectedModelIndex) {
+                        _selectedModelIndex = -1;
+                    }
+                } else {
+                    ActionResult = errorMessage ?? $"Failed to delete '{model.DisplayName}'.";
                 }
 
                 RefreshState(forceModelRefresh: true, forceSettingsRefresh: false);
             }
+
             GUI.enabled = true;
 
             GUILayout.FlexibleSpace();
@@ -475,20 +494,20 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndVertical();
         }
 
-        private void DrawBackendPicker(WorkerStatusSnapshot status)
-        {
+        private void DrawBackendPicker(WorkerStatusSnapshot status) {
             GUILayout.BeginVertical(_cardStyle);
             GUILayout.BeginHorizontal();
             GUILayout.Label($"Backend: requested {status.RequestedBackend}, using {status.ActualBackend}", _mutedStyle);
             GUILayout.FlexibleSpace();
 
-            for (var index = 0; index < _backendChoices.Count; index++)
-            {
+            for (var index = 0; index < _backendChoices.Count; index++) {
                 var backend = _backendChoices[index];
                 var style = index == _selectedBackendIndex ? _selectedButtonStyle : _buttonStyle;
-                if (GUILayout.Button(backend.ToString(), style, GUILayout.Width(76f), GUILayout.Height(28f)))
-                {
+                if (GUILayout.Button(backend.ToString(), style, GUILayout.Width(76f), GUILayout.Height(28f))) {
                     _selectedBackendIndex = index;
+                    if (status.ActualBackend != backend || status.RequestedBackend != backend) {
+                        ApplySelection();
+                    }
                 }
             }
 
@@ -496,120 +515,149 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndVertical();
         }
 
-        private void DrawSettingsTab()
-        {
+        private void DrawSettingsTab() {
             GUILayout.Label("Settings", _sectionStyle);
-            GUILayout.Label("Reduced to the settings that are not redundant. Save buttons stay outside the scroll.", _mutedStyle);
+            GUILayout.Label(
+                "Reduced to the settings that are not redundant. Save buttons stay outside the scroll.",
+                _mutedStyle
+            );
             GUILayout.Space(8f);
 
             _settingsScrollPosition = GUILayout.BeginScrollView(_settingsScrollPosition, GUILayout.Height(388f));
 
-            DrawSettingsGroup("Runtime", () =>
-            {
-                _editableSettings.Enabled = DrawToggle(_editableSettings.Enabled, "Enable transcription", "Allow the worker to accept transcription requests.");
-                _editableSettings.EnablePartialResults = DrawToggle(_editableSettings.EnablePartialResults, "Enable partial results", "Show bounded-window partial text before the final transcript.");
-                _editableSettings.FallbackToCpu = DrawToggle(_editableSettings.FallbackToCpu, "Allow CPU fallback", "Use CPU when the requested backend cannot start.");
-            });
+            DrawSettingsGroup(
+                "Runtime", () => {
+                    _editableSettings.Enabled = DrawToggle(
+                        _editableSettings.Enabled, "Enable transcription",
+                        "Allow the worker to accept transcription requests."
+                    );
+                    _editableSettings.EnablePartialResults = DrawToggle(
+                        _editableSettings.EnablePartialResults,
+                        "Enable partial results", "Show bounded-window partial text before the final transcript."
+                    );
+                    _editableSettings.FallbackToCpu = DrawToggle(
+                        _editableSettings.FallbackToCpu, "Allow CPU fallback",
+                        "Use CPU when the requested backend cannot start."
+                    );
+                }
+            );
 
-            DrawSettingsGroup("Worker", () =>
-            {
-                _editableSettings.WorkerAutoRestart = DrawToggle(_editableSettings.WorkerAutoRestart, "Allow one bounded worker auto-restart", "Recover from one worker crash without requiring manual restart.");
+            DrawSettingsGroup(
+                "Worker", () => {
+                    _editableSettings.WorkerAutoRestart = DrawToggle(
+                        _editableSettings.WorkerAutoRestart,
+                        "Allow one bounded worker auto-restart",
+                        "Recover from one worker crash without requiring manual restart."
+                    );
 
-                var workerThreads = _editableSettings.WorkerThreadCount;
-                DrawSliderRow("Worker Threads", ref workerThreads, 1, 8);
-                _editableSettings.WorkerThreadCount = workerThreads;
+                    var workerThreads = _editableSettings.WorkerThreadCount;
+                    DrawSliderRow("Worker Threads", ref workerThreads, 1, 8);
+                    _editableSettings.WorkerThreadCount = workerThreads;
 
-                var startupTimeout = _editableSettings.WorkerStartupTimeoutMs;
-                DrawSliderRow("Startup Timeout", ref startupTimeout, 1000, 20000, "ms");
-                _editableSettings.WorkerStartupTimeoutMs = startupTimeout;
+                    var startupTimeout = _editableSettings.WorkerStartupTimeoutMs;
+                    DrawSliderRow("Startup Timeout", ref startupTimeout, 1000, 20000, "ms");
+                    _editableSettings.WorkerStartupTimeoutMs = startupTimeout;
 
-                var requestTimeout = _editableSettings.WorkerRequestTimeoutMs;
-                DrawSliderRow("Request Timeout", ref requestTimeout, 500, 10000, "ms");
-                _editableSettings.WorkerRequestTimeoutMs = requestTimeout;
+                    var requestTimeout = _editableSettings.WorkerRequestTimeoutMs;
+                    DrawSliderRow("Request Timeout", ref requestTimeout, 500, 10000, "ms");
+                    _editableSettings.WorkerRequestTimeoutMs = requestTimeout;
 
-                var silenceFinalize = _editableSettings.SilenceFinalizeMs;
-                DrawSliderRow("Silence Finalize", ref silenceFinalize, 100, 2000, "ms");
-                _editableSettings.SilenceFinalizeMs = silenceFinalize;
-            });
+                    var silenceFinalize = _editableSettings.SilenceFinalizeMs;
+                    DrawSliderRow("Silence Finalize", ref silenceFinalize, 100, 2000, "ms");
+                    _editableSettings.SilenceFinalizeMs = silenceFinalize;
+                }
+            );
 
-            DrawSettingsGroup("Storage", () =>
-            {
-                _editableSettings.DeleteOldModelOnSwitch = DrawToggle(
-                    _editableSettings.DeleteOldModelOnSwitch,
-                    "Delete old model on switch",
-                    "Keep this as the single model retention toggle. Disabled means downloaded models are retained.");
-            });
+            DrawSettingsGroup(
+                "Storage", () => {
+                    _editableSettings.DeleteOldModelOnSwitch = DrawToggle(
+                        _editableSettings.DeleteOldModelOnSwitch,
+                        "Delete old model on switch",
+                        "Keep this as the single model retention toggle. Disabled means downloaded models are retained."
+                    );
+                }
+            );
 
             GUILayout.EndScrollView();
 
             GUILayout.Space(8f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Save Config", _primaryButtonStyle, GUILayout.Height(32f)))
-            {
+            if (GUILayout.Button("Save Config", _primaryButtonStyle, GUILayout.Height(32f))) {
                 _controlSurface!.SaveUiEditableSettings(_editableSettings);
-                _actionResult = "Saved config values. Restart the worker or plugin for settings that are not fully live.";
+                ActionResult =
+                    "Saved config values. Restart the worker or plugin for settings that are not fully live.";
             }
 
-            if (GUILayout.Button("Reload Saved", _buttonStyle, GUILayout.Height(32f)))
-            {
+            if (GUILayout.Button("Reload Saved", _buttonStyle, GUILayout.Height(32f))) {
                 _editableSettings = _controlSurface!.GetUiEditableSettings();
-                _actionResult = "Reloaded saved config values from disk.";
+                ActionResult = "Reloaded saved config values from disk.";
             }
 
             GUILayout.EndHorizontal();
         }
 
-        private void DrawDiagnosticsTab(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
+        private void DrawDiagnosticsTab(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
             GUILayout.Label("Diagnostics", _sectionStyle);
-            GUILayout.Label("Only things that are useful for debugging are kept here: raw state, warnings, errors, and sampled metrics.", _mutedStyle);
+            GUILayout.Label(
+                "Only things that are useful for debugging are kept here: raw state, warnings, errors, and sampled metrics.",
+                _mutedStyle
+            );
             GUILayout.Space(8f);
 
             _diagnosticsScrollPosition = GUILayout.BeginScrollView(_diagnosticsScrollPosition, GUILayout.Height(385f));
 
-            DrawSettingsGroup("Raw Worker Snapshot", () =>
-            {
-                DrawKeyValue("Lifecycle State", status.State.ToString());
-                DrawKeyValue("Active Preset", status.ActiveModelPreset.ToString());
-                DrawKeyValue("Active Path", status.ActiveModelPath);
-                DrawKeyValue("Requested Backend", status.RequestedBackend.ToString());
-                DrawKeyValue("Actual Backend", status.ActualBackend.ToString());
-                DrawKeyValue("Partials", status.PartialsEnabled ? "Enabled" : "Disabled");
-            });
+            DrawSettingsGroup(
+                "Raw Worker Snapshot", () => {
+                    DrawKeyValue("Lifecycle State", status.State.ToString());
+                    DrawKeyValue("Active Preset", status.ActiveModelPreset.ToString());
+                    DrawKeyValue("Active Path", status.ActiveModelPath);
+                    DrawKeyValue("Requested Backend", status.RequestedBackend.ToString());
+                    DrawKeyValue("Actual Backend", status.ActualBackend.ToString());
+                    DrawKeyValue("Partials", status.PartialsEnabled ? "Enabled" : "Disabled");
+                }
+            );
 
-            DrawSettingsGroup("Performance Sampler", () =>
-            {
-                DrawKeyValue("Worker CPU", FormatPercent(_lastWorkerCpuPercent));
-                DrawKeyValue("Transcription Work", FormatPercent(_lastTranscriptionWorkPercent));
-                DrawKeyValue("Latency", FormatLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs));
-                DrawKeyValue("Samples", _performanceHistory.Count.ToString());
-                DrawKeyValue("Worker Process Id", status.WorkerProcessId?.ToString() ?? "Unknown");
-                DrawKeyValue("Worker Busy", status.IsWorkerBusy ? "Yes" : "No");
-            });
+            DrawSettingsGroup(
+                "Performance Sampler", () => {
+                    DrawKeyValue("Worker CPU", FormatPercent(_lastWorkerCpuPercent));
+                    DrawKeyValue("Transcription Work", FormatPercent(_lastTranscriptionWorkPercent));
+                    DrawKeyValue("Latency", FormatLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs));
+                    DrawKeyValue("Samples", _performanceHistory.Count.ToString());
+                    DrawKeyValue("Worker Process Id", status.WorkerProcessId?.ToString() ?? "Unknown");
+                    DrawKeyValue("Worker Busy", status.IsWorkerBusy ? "Yes" : "No");
+                }
+            );
 
-            DrawSettingsGroup("Download Snapshot", () =>
-            {
-                DrawKeyValue("State", BuildDownloadSummary(downloadSnapshot));
-                DrawKeyValue("Received", FormatBytes(downloadSnapshot.BytesReceived));
-                DrawKeyValue("Total", downloadSnapshot.TotalBytes.HasValue ? FormatBytes(downloadSnapshot.TotalBytes.Value) : "Unknown");
-            });
+            DrawSettingsGroup(
+                "Download Snapshot", () => {
+                    DrawKeyValue("State", BuildDownloadSummary(downloadSnapshot));
+                    DrawKeyValue("Received", FormatBytes(downloadSnapshot.BytesReceived));
+                    DrawKeyValue(
+                        "Total",
+                        downloadSnapshot.TotalBytes.HasValue
+                            ? FormatBytes(downloadSnapshot.TotalBytes.Value)
+                            : "Unknown"
+                    );
+                }
+            );
 
-            DrawSettingsGroup("Last Messages", () =>
-            {
-                DrawKeyValue("Last Action", string.IsNullOrWhiteSpace(_actionResult) ? "None" : _actionResult!);
-                DrawKeyValue("Warning", string.IsNullOrWhiteSpace(status.LastWarning) ? "None" : status.LastWarning!);
-                DrawKeyValue("Error", string.IsNullOrWhiteSpace(status.LastError) ? "None" : status.LastError!);
-            });
+            DrawSettingsGroup(
+                "Last Messages", () => {
+                    DrawKeyValue("Last Action", string.IsNullOrWhiteSpace(ActionResult) ? "None" : ActionResult!);
+                    DrawKeyValue(
+                        "Warning", string.IsNullOrWhiteSpace(status.LastWarning) ? "None" : status.LastWarning!
+                    );
+                    DrawKeyValue("Error", string.IsNullOrWhiteSpace(status.LastError) ? "None" : status.LastError!);
+                }
+            );
 
             GUILayout.EndScrollView();
         }
 
-        private void DrawContextActions(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
+        private void DrawContextActions(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
             GUILayout.BeginHorizontal();
 
-            if (downloadSnapshot.IsActive)
-            {
+            if (downloadSnapshot.IsActive) {
                 GUI.enabled = false;
                 GUILayout.Button("Download Active", _primaryButtonStyle, GUILayout.Height(30f));
                 GUI.enabled = true;
@@ -618,20 +666,17 @@ internal sealed class TranscriptionDebugPanel : IDisposable
                 return;
             }
 
-            switch (status.State)
-            {
+            switch (status.State) {
                 case WorkerLifecycleState.Running:
                 case WorkerLifecycleState.Degraded:
-                    if (GUILayout.Button("Restart Worker", _primaryButtonStyle, GUILayout.Height(30f)))
-                    {
+                    if (GUILayout.Button("Restart Worker", _primaryButtonStyle, GUILayout.Height(30f))) {
                         _controlSurface!.RestartWorker();
-                        _actionResult = "Worker restart requested.";
+                        ActionResult = "Worker restart requested.";
                     }
 
-                    if (GUILayout.Button("Stop", _buttonStyle, GUILayout.Height(30f)))
-                    {
+                    if (GUILayout.Button("Stop", _buttonStyle, GUILayout.Height(30f))) {
                         _controlSurface!.StopWorker();
-                        _actionResult = "Worker stop requested.";
+                        ActionResult = "Worker stop requested.";
                     }
 
                     break;
@@ -641,25 +686,22 @@ internal sealed class TranscriptionDebugPanel : IDisposable
                     GUILayout.Button("Starting...", _primaryButtonStyle, GUILayout.Height(30f));
                     GUI.enabled = true;
 
-                    if (GUILayout.Button("Stop", _buttonStyle, GUILayout.Height(30f)))
-                    {
+                    if (GUILayout.Button("Stop", _buttonStyle, GUILayout.Height(30f))) {
                         _controlSurface!.StopWorker();
-                        _actionResult = "Worker stop requested.";
+                        ActionResult = "Worker stop requested.";
                     }
 
                     break;
 
                 default:
-                    if (GUILayout.Button("Start Worker", _primaryButtonStyle, GUILayout.Height(30f)))
-                    {
+                    if (GUILayout.Button("Start Worker", _primaryButtonStyle, GUILayout.Height(30f))) {
                         _controlSurface!.StartWorker();
-                        _actionResult = "Worker start requested.";
+                        ActionResult = "Worker start requested.";
                     }
 
-                    if (GUILayout.Button("Restart", _buttonStyle, GUILayout.Height(30f)))
-                    {
+                    if (GUILayout.Button("Restart", _buttonStyle, GUILayout.Height(30f))) {
                         _controlSurface!.RestartWorker();
-                        _actionResult = "Worker restart requested.";
+                        ActionResult = "Worker restart requested.";
                     }
 
                     break;
@@ -668,33 +710,28 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.EndHorizontal();
         }
 
-        private void DrawSidebarButton(PanelTab tab, string label)
-        {
+        private void DrawSidebarButton(PanelTab tab, string label) {
             var style = _activeTab == tab ? _selectedSidebarButtonStyle : _sidebarButtonStyle;
-            if (GUILayout.Button(label, style, GUILayout.Height(34f)))
-            {
+            if (GUILayout.Button(label, style, GUILayout.Height(34f))) {
                 _activeTab = tab;
             }
         }
 
-        private void DrawStatePill(string text, Color color)
-        {
+        private void DrawStatePill(string text, Color color) {
             var previousColor = GUI.contentColor;
             GUI.contentColor = color;
             GUILayout.Label(text, _pillStyle, GUILayout.MinWidth(76f));
             GUI.contentColor = previousColor;
         }
 
-        private void DrawKeyValue(string label, string value)
-        {
+        private void DrawKeyValue(string label, string value) {
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, _keyStyle, GUILayout.Width(130f));
             GUILayout.Label(value, _valueStyle);
             GUILayout.EndHorizontal();
         }
 
-        private void DrawSettingsGroup(string title, Action drawContent)
-        {
+        private void DrawSettingsGroup(string title, Action drawContent) {
             GUILayout.BeginVertical(_cardStyle);
             GUILayout.Label(title, _sectionStyle);
             GUILayout.Space(4f);
@@ -703,8 +740,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.Space(6f);
         }
 
-        private bool DrawToggle(bool value, string label, string description)
-        {
+        private bool DrawToggle(bool value, string label, string description) {
             GUILayout.BeginVertical();
             var newValue = GUILayout.Toggle(value, label);
             GUILayout.Label(description, _tinyMutedStyle);
@@ -713,8 +749,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             return newValue;
         }
 
-        private void DrawSliderRow(string label, ref int value, int min, int max, string suffix = "")
-        {
+        private void DrawSliderRow(string label, ref int value, int min, int max, string suffix = "") {
             var suffixText = string.IsNullOrWhiteSpace(suffix) ? string.Empty : $" {suffix}";
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, _keyStyle);
@@ -725,81 +760,70 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUILayout.Space(5f);
         }
 
-        private void DrawDownloadProgress(ModelDownloadSnapshot snapshot)
-        {
+        private void DrawDownloadProgress(ModelDownloadSnapshot snapshot) {
             var total = snapshot.TotalBytes.GetValueOrDefault();
-            var progress = total > 0 ? Mathf.Clamp01((float)((double)snapshot.BytesReceived / total)) : 0f;
+            var progress = total > 0 ? Mathf.Clamp01((float) ((double) snapshot.BytesReceived / total)) : 0f;
             var rect = GUILayoutUtility.GetRect(1f, 16f, GUILayout.ExpandWidth(true));
 
             DrawRect(rect, new Color(0f, 0f, 0f, 0.25f));
-            if (total > 0)
-            {
-                DrawRect(new Rect(rect.x + 1f, rect.y + 1f, Mathf.Max(0f, (rect.width - 2f) * progress), rect.height - 2f), new Color(0.36f, 0.72f, 0.93f, 0.85f));
+            if (total > 0) {
+                DrawRect(
+                    new Rect(rect.x + 1f, rect.y + 1f, Mathf.Max(0f, (rect.width - 2f) * progress), rect.height - 2f),
+                    new Color(0.36f, 0.72f, 0.93f, 0.85f)
+                );
             }
 
             GUI.Label(rect, BuildDownloadSummary(snapshot), _tinyMutedStyle);
         }
 
-        private void DrawMessages(WorkerStatusSnapshot status)
-        {
-            if (!string.IsNullOrWhiteSpace(status.LastWarning))
-            {
+        private void DrawMessages(WorkerStatusSnapshot status) {
+            if (!string.IsNullOrWhiteSpace(status.LastWarning)) {
                 GUILayout.Space(8f);
                 GUILayout.Label(status.LastWarning, _warningStyle);
             }
 
-            if (!string.IsNullOrWhiteSpace(status.LastError))
-            {
+            if (!string.IsNullOrWhiteSpace(status.LastError)) {
                 GUILayout.Space(8f);
                 GUILayout.Label(status.LastError, _errorStyle);
             }
         }
 
-        private void SamplePerformanceMetrics(WorkerStatusSnapshot status)
-        {
+        private void SamplePerformanceMetrics(WorkerStatusSnapshot status) {
             _lastWorkerCpuPercent = TryGetWorkerCpuPercent(status);
             _lastTranscriptionWorkPercent = TryGetTranscriptionWorkPercent(status);
             _performanceHistory.Add(new PerformanceSample(_lastWorkerCpuPercent, _lastTranscriptionWorkPercent));
         }
 
-        private float? TryGetWorkerCpuPercent(WorkerStatusSnapshot status)
-        {
+        private float? TryGetWorkerCpuPercent(WorkerStatusSnapshot status) {
             if (status.WorkerProcessId.HasValue &&
-                TrySampleWorkerProcessCpu(status.WorkerProcessId.Value, out var workerCpuPercent))
-            {
+                TrySampleWorkerProcessCpu(status.WorkerProcessId.Value, out var workerCpuPercent)) {
                 return Mathf.Clamp(workerCpuPercent, 0f, 100f);
             }
 
             return null;
         }
 
-        private float? TryGetTranscriptionWorkPercent(WorkerStatusSnapshot status)
-        {
-            if (status.TranscriptionWorkPercent.HasValue)
-            {
+        private float? TryGetTranscriptionWorkPercent(WorkerStatusSnapshot status) {
+            if (status.TranscriptionWorkPercent.HasValue) {
                 return Mathf.Clamp(status.TranscriptionWorkPercent.Value, 0f, 100f);
             }
 
             return null;
         }
 
-        private bool TrySampleWorkerProcessCpu(int processId, out float cpuPercent)
-        {
+        private bool TrySampleWorkerProcessCpu(int processId, out float cpuPercent) {
             cpuPercent = 0f;
 
-            if (processId <= 0)
-            {
+            if (processId <= 0) {
                 return false;
             }
 
-            try
-            {
+            try {
                 using var process = Process.GetProcessById(processId);
                 var now = Time.unscaledTime;
                 var totalProcessorTime = process.TotalProcessorTime;
 
-                if (!_hasWorkerCpuBaseline || _sampledWorkerProcessId != processId)
-                {
+                if (!_hasWorkerCpuBaseline || _sampledWorkerProcessId != processId) {
                     _sampledWorkerProcessId = processId;
                     _lastWorkerTotalProcessorTime = totalProcessorTime;
                     _lastWorkerCpuSampleAtUnscaledTime = now;
@@ -813,310 +837,246 @@ internal sealed class TranscriptionDebugPanel : IDisposable
                 _lastWorkerTotalProcessorTime = totalProcessorTime;
                 _lastWorkerCpuSampleAtUnscaledTime = now;
 
-                if (elapsedSeconds <= 0f || processorSeconds < 0d)
-                {
+                if (elapsedSeconds <= 0f || processorSeconds < 0d) {
                     return false;
                 }
 
-                cpuPercent = (float)((processorSeconds / (elapsedSeconds * Math.Max(1, Environment.ProcessorCount))) * 100d);
+                cpuPercent = (float) ((processorSeconds / (elapsedSeconds * Math.Max(1, Environment.ProcessorCount))) *
+                                      100d);
                 return true;
-            }
-            catch (Exception)
-            {
+            } catch (Exception) {
                 _hasWorkerCpuBaseline = false;
                 return false;
             }
         }
 
-        private void StartModelDownload(ModelInfoSnapshot model)
-        {
-            if (_controlSurface!.TryStartModelDownload(model.Preset, out var errorMessage))
-            {
-                _actionResult = $"Started downloading '{model.DisplayName}'.";
-            }
-            else
-            {
-                _actionResult = errorMessage ?? "Unable to start the selected model download.";
+        private void StartModelDownload(ModelInfoSnapshot model) {
+            if (_controlSurface!.TryStartModelDownload(model.Preset, out var errorMessage)) {
+                ActionResult = $"Started downloading '{model.DisplayName}'.";
+            } else {
+                ActionResult = errorMessage ?? "Unable to start the selected model download.";
             }
         }
 
-        private void ApplySelection()
-        {
-            if (_controlSurface == null)
-            {
+        private void ApplySelection() {
+            if (_controlSurface == null) {
                 return;
             }
 
             var selectedModel = GetSelectedModel();
-            if (selectedModel == null)
-            {
-                _actionResult = "No model is currently selected.";
+            if (selectedModel == null) {
+                ActionResult = "No model is currently selected.";
                 return;
             }
 
             var backend = _backendChoices[Mathf.Clamp(_selectedBackendIndex, 0, _backendChoices.Count - 1)];
-            if (_controlSurface.TryApplyWorkerSelection(selectedModel.Preset, backend, out var errorMessage))
-            {
-                _actionResult = $"Applied '{selectedModel.DisplayName}' with backend '{backend}'.";
-            }
-            else
-            {
-                _actionResult = errorMessage ?? "Failed to apply the requested model/backend selection.";
+            if (_controlSurface.TryApplyWorkerSelection(selectedModel.Preset, backend, out var errorMessage)) {
+                ActionResult = $"Applied '{selectedModel.DisplayName}' with backend '{backend}'.";
+            } else {
+                ActionResult = errorMessage ?? "Failed to apply the requested model/backend selection.";
             }
 
             RefreshState(forceModelRefresh: true, forceSettingsRefresh: false);
         }
 
-        private void RefreshState(bool forceModelRefresh, bool forceSettingsRefresh)
-        {
-            if (_controlSurface == null)
-            {
+        private void RefreshState(bool forceModelRefresh, bool forceSettingsRefresh) {
+            if (_controlSurface == null) {
                 return;
             }
 
             var status = _controlSurface.GetWorkerStatus();
-            if (forceModelRefresh || _models.Count == 0)
-            {
+            if (forceModelRefresh || _models.Count == 0) {
                 _models.Clear();
                 _models.AddRange(_controlSurface.GetKnownModels());
             }
 
             var activeModelIndex = _models.FindIndex(model => model.Preset == status.ActiveModelPreset);
-            if (activeModelIndex >= 0 && (_selectedModelIndex < 0 || _selectedModelIndex >= _models.Count))
-            {
+            if (activeModelIndex >= 0 && (_selectedModelIndex < 0 || _selectedModelIndex >= _models.Count)) {
                 _selectedModelIndex = activeModelIndex;
             }
 
-            if (_selectedModelIndex < 0 && _models.Count > 0)
-            {
+            if (_selectedModelIndex < 0 && _models.Count > 0) {
                 _selectedModelIndex = activeModelIndex >= 0 ? activeModelIndex : 0;
             }
 
             var requestedBackendIndex = _backendChoices.FindIndex(backend => backend == status.RequestedBackend);
-            if (requestedBackendIndex >= 0)
-            {
+            if (requestedBackendIndex >= 0) {
                 _selectedBackendIndex = requestedBackendIndex;
             }
 
-            if (forceSettingsRefresh)
-            {
+            if (forceSettingsRefresh) {
                 _editableSettings = _controlSurface.GetUiEditableSettings();
             }
         }
 
-        private ModelInfoSnapshot? GetSelectedModel()
-        {
-            if (_models.Count == 0)
-            {
+        private ModelInfoSnapshot? GetSelectedModel() {
+            if (_models.Count == 0) {
                 return null;
             }
 
             return _models[Mathf.Clamp(_selectedModelIndex, 0, _models.Count - 1)];
         }
 
-        private void EnsureStyles()
-        {
-            if (_windowStyle != null)
-            {
+        private void EnsureStyles() {
+            if (_windowStyle != null) {
                 return;
             }
 
-            _windowStyle = new GUIStyle(GUI.skin.window)
-            {
+            _windowStyle = new GUIStyle(GUI.skin.window) {
                 fontSize = 15,
                 padding = new RectOffset(14, 14, 14, 12),
             };
 
-            _headerTitleStyle = new GUIStyle(GUI.skin.label)
-            {
+            _headerTitleStyle = new GUIStyle(GUI.skin.label) {
                 fontSize = 17,
                 fontStyle = FontStyle.Bold,
                 normal = { textColor = new Color(0.95f, 0.96f, 1f) },
             };
 
-            _headerHintStyle = new GUIStyle(GUI.skin.label)
-            {
+            _headerHintStyle = new GUIStyle(GUI.skin.label) {
                 fontSize = 12,
                 wordWrap = true,
                 normal = { textColor = new Color(0.66f, 0.70f, 0.76f) },
             };
 
-            _sidebarButtonStyle = new GUIStyle(GUI.skin.button)
-            {
+            _sidebarButtonStyle = new GUIStyle(GUI.skin.button) {
                 alignment = TextAnchor.MiddleLeft,
                 fontSize = 12,
                 padding = new RectOffset(11, 9, 7, 7),
                 margin = new RectOffset(0, 0, 0, 6),
             };
 
-            _selectedSidebarButtonStyle = new GUIStyle(_sidebarButtonStyle)
-            {
+            _selectedSidebarButtonStyle = new GUIStyle(_sidebarButtonStyle) {
                 fontStyle = FontStyle.Bold,
-                normal =
-                {
+                normal = {
                     textColor = Color.white,
                     background = _sidebarButtonStyle.active.background ?? _sidebarButtonStyle.normal.background,
                 },
             };
 
-            _panelStyle = new GUIStyle(GUI.skin.box)
-            {
+            _panelStyle = new GUIStyle(GUI.skin.box) {
                 padding = new RectOffset(10, 10, 10, 10),
                 margin = new RectOffset(0, 0, 0, 0),
             };
 
-            _cardStyle = new GUIStyle(GUI.skin.box)
-            {
+            _cardStyle = new GUIStyle(GUI.skin.box) {
                 padding = new RectOffset(9, 9, 8, 8),
                 margin = new RectOffset(0, 0, 0, 0),
             };
 
-            _selectedCardStyle = new GUIStyle(_cardStyle)
-            {
-                normal =
-                {
+            _selectedCardStyle = new GUIStyle(_cardStyle) {
+                normal = {
                     textColor = Color.white,
                     background = GUI.skin.button.active.background ?? _cardStyle.normal.background,
                 },
             };
 
-            _sectionStyle = new GUIStyle(GUI.skin.label)
-            {
+            _sectionStyle = new GUIStyle(GUI.skin.label) {
                 fontSize = 13,
                 fontStyle = FontStyle.Bold,
                 normal = { textColor = new Color(0.78f, 0.84f, 0.95f) },
             };
 
-            _bodyStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 12,
-                wordWrap = true,
-                normal = { textColor = new Color(0.92f, 0.94f, 0.98f) },
-            };
-
-            _mutedStyle = new GUIStyle(GUI.skin.label)
-            {
+            _mutedStyle = new GUIStyle(GUI.skin.label) {
                 fontSize = 12,
                 wordWrap = true,
                 normal = { textColor = new Color(0.66f, 0.70f, 0.76f) },
             };
 
-            _tinyMutedStyle = new GUIStyle(_mutedStyle)
-            {
+            _tinyMutedStyle = new GUIStyle(_mutedStyle) {
                 fontSize = 11,
             };
 
-            _warningStyle = new GUIStyle(GUI.skin.label)
-            {
+            _warningStyle = new GUIStyle(GUI.skin.label) {
                 wordWrap = true,
                 normal = { textColor = new Color(0.95f, 0.82f, 0.29f) },
             };
 
-            _errorStyle = new GUIStyle(GUI.skin.label)
-            {
+            _errorStyle = new GUIStyle(GUI.skin.label) {
                 wordWrap = true,
                 normal = { textColor = new Color(0.95f, 0.38f, 0.38f) },
             };
 
-            _buttonStyle = new GUIStyle(GUI.skin.button)
-            {
+            _buttonStyle = new GUIStyle(GUI.skin.button) {
                 wordWrap = true,
                 fixedHeight = 0f,
                 padding = new RectOffset(9, 9, 6, 6),
                 margin = new RectOffset(0, 6, 0, 0),
             };
 
-            _primaryButtonStyle = new GUIStyle(_buttonStyle)
-            {
+            _primaryButtonStyle = new GUIStyle(_buttonStyle) {
                 fontStyle = FontStyle.Bold,
-                normal =
-                {
+                normal = {
                     textColor = Color.white,
                     background = GUI.skin.button.active.background ?? _buttonStyle.normal.background,
                 },
             };
 
-            _selectedButtonStyle = new GUIStyle(_buttonStyle)
-            {
+            _selectedButtonStyle = new GUIStyle(_buttonStyle) {
                 fontStyle = FontStyle.Bold,
-                normal =
-                {
+                normal = {
                     textColor = Color.white,
                     background = GUI.skin.button.active.background ?? _buttonStyle.normal.background,
                 },
             };
 
-            _statusValueStyle = new GUIStyle(GUI.skin.label)
-            {
+            _statusValueStyle = new GUIStyle(GUI.skin.label) {
                 fontSize = 14,
                 fontStyle = FontStyle.Bold,
                 wordWrap = true,
                 normal = { textColor = new Color(0.95f, 0.96f, 1f) },
             };
 
-            _pillStyle = new GUIStyle(GUI.skin.label)
-            {
+            _pillStyle = new GUIStyle(GUI.skin.label) {
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 12,
                 fontStyle = FontStyle.Bold,
                 padding = new RectOffset(8, 8, 4, 4),
             };
 
-            _keyStyle = new GUIStyle(GUI.skin.label)
-            {
+            _keyStyle = new GUIStyle(GUI.skin.label) {
                 fontSize = 12,
                 fontStyle = FontStyle.Bold,
                 wordWrap = true,
                 normal = { textColor = new Color(0.78f, 0.84f, 0.95f) },
             };
 
-            _valueStyle = new GUIStyle(GUI.skin.label)
-            {
+            _valueStyle = new GUIStyle(GUI.skin.label) {
                 fontSize = 12,
                 wordWrap = true,
                 normal = { textColor = new Color(0.90f, 0.92f, 0.96f) },
             };
-
-            _textFieldStyle = new GUIStyle(GUI.skin.textField)
-            {
-                padding = new RectOffset(8, 8, 5, 5),
-            };
         }
 
-        private string BuildWorkerCpuSubtitle(WorkerStatusSnapshot status)
-        {
+        private string BuildWorkerCpuSubtitle(WorkerStatusSnapshot status) {
             return _lastWorkerCpuPercent.HasValue
                 ? "Worker process only"
                 : (status.WorkerProcessId.HasValue ? "Sampling worker process" : "Worker PID unavailable");
         }
 
-        private string BuildTranscriptionWorkSubtitle(WorkerStatusSnapshot status)
-        {
+        private string BuildTranscriptionWorkSubtitle(WorkerStatusSnapshot status) {
             return _lastTranscriptionWorkPercent.HasValue
                 ? "Worker-reported activity"
                 : (status.IsWorkerBusy ? "Busy state active" : "Idle");
         }
 
-        private static string FormatPercent(float? value)
-        {
+        private static string FormatPercent(float? value) {
             return value.HasValue ? $"{value.Value:F0}%" : "No data";
         }
 
-        private static bool IsDownloadForModel(ModelDownloadSnapshot snapshot, ModelInfoSnapshot model)
-        {
-            return snapshot.IsActive && string.Equals(snapshot.DisplayName, model.DisplayName, StringComparison.OrdinalIgnoreCase);
+        private static bool IsDownloadForModel(ModelDownloadSnapshot snapshot, ModelInfoSnapshot model) {
+            return snapshot.IsActive &&
+                   string.Equals(snapshot.DisplayName, model.DisplayName, StringComparison.OrdinalIgnoreCase);
         }
 
-        private static string BuildHeaderHint(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot)
-        {
-            if (downloadSnapshot.IsActive)
-            {
+        private static string BuildHeaderHint(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
+            if (downloadSnapshot.IsActive) {
                 return BuildDownloadSummary(downloadSnapshot);
             }
 
-            return status.State switch
-            {
-                WorkerLifecycleState.Running => "Running. Use Overview for performance, Models for switching, Settings for persisted behavior.",
+            return status.State switch {
+                WorkerLifecycleState.Running =>
+                    "Running. Use Overview for performance, Models for switching, Settings for persisted behavior.",
                 WorkerLifecycleState.Starting => "Worker is starting. Some actions are temporarily disabled.",
                 WorkerLifecycleState.Degraded => "Worker is running with a warning or fallback path.",
                 WorkerLifecycleState.Failed => "Worker failed. Diagnostics shows raw errors and sampled metrics.",
@@ -1124,35 +1084,29 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             };
         }
 
-        private static string BuildRuntimeLine(WorkerStatusSnapshot status)
-        {
-            return $"{status.ActiveModelPreset} | {status.ActualBackend} | {(status.PartialsEnabled ? "partials enabled" : "finals only")}";
+        private static string BuildRuntimeLine(WorkerStatusSnapshot status) {
+            return
+                $"{status.ActiveModelPreset} | {status.ActualBackend} | {(status.PartialsEnabled ? "partials enabled" : "finals only")}";
         }
 
-        private static string BuildModelPill(ModelInfoSnapshot model, bool isActive, bool isDownloading)
-        {
-            if (isDownloading)
-            {
+        private static string BuildModelPill(ModelInfoSnapshot model, bool isActive, bool isDownloading) {
+            if (isDownloading) {
                 return "Downloading";
             }
 
-            if (isActive)
-            {
+            if (isActive) {
                 return "Active";
             }
 
             return model.IsAvailableLocally ? "Installed" : "Missing";
         }
 
-        private static Color GetModelPillColor(ModelInfoSnapshot model, bool isActive, bool isDownloading)
-        {
-            if (isDownloading)
-            {
+        private static Color GetModelPillColor(ModelInfoSnapshot model, bool isActive, bool isDownloading) {
+            if (isDownloading) {
                 return new Color(0.36f, 0.72f, 0.93f);
             }
 
-            if (isActive)
-            {
+            if (isActive) {
                 return new Color(0.55f, 0.77f, 0.42f);
             }
 
@@ -1161,10 +1115,8 @@ internal sealed class TranscriptionDebugPanel : IDisposable
                 : new Color(0.95f, 0.82f, 0.29f);
         }
 
-        private static Color GetStateColor(WorkerLifecycleState state)
-        {
-            return state switch
-            {
+        private static Color GetStateColor(WorkerLifecycleState state) {
+            return state switch {
                 WorkerLifecycleState.Running => new Color(0.55f, 0.77f, 0.42f),
                 WorkerLifecycleState.Degraded => new Color(0.95f, 0.82f, 0.29f),
                 WorkerLifecycleState.Failed => new Color(0.95f, 0.38f, 0.38f),
@@ -1173,47 +1125,39 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             };
         }
 
-        private static string BuildDownloadSummary(ModelDownloadSnapshot snapshot)
-        {
-            if (snapshot.IsActive)
-            {
+        private static string BuildDownloadSummary(ModelDownloadSnapshot snapshot) {
+            if (snapshot.IsActive) {
                 var total = snapshot.TotalBytes.GetValueOrDefault();
-                if (total > 0)
-                {
+                if (total > 0) {
                     var percent = (snapshot.BytesReceived * 100d) / total;
-                    return $"{snapshot.DisplayName}: {percent:F0}% ({FormatBytes(snapshot.BytesReceived)} / {FormatBytes(total)})";
+                    return
+                        $"{snapshot.DisplayName}: {percent:F0}% ({FormatBytes(snapshot.BytesReceived)} / {FormatBytes(total)})";
                 }
 
                 return $"{snapshot.DisplayName}: downloading...";
             }
 
-            if (snapshot.IsCompleted)
-            {
+            if (snapshot.IsCompleted) {
                 return $"{snapshot.DisplayName}: complete";
             }
 
             return string.IsNullOrWhiteSpace(snapshot.Message) ? "Idle" : snapshot.Message!;
         }
 
-        private static string FormatCompactLatency(double? requestLatencyMs, double? finalLatencyMs)
-        {
-            if (finalLatencyMs.HasValue)
-            {
+        private static string FormatCompactLatency(double? requestLatencyMs, double? finalLatencyMs) {
+            if (finalLatencyMs.HasValue) {
                 return $"{finalLatencyMs.Value:F0} ms";
             }
 
-            if (requestLatencyMs.HasValue)
-            {
+            if (requestLatencyMs.HasValue) {
                 return $"{requestLatencyMs.Value:F0} ms";
             }
 
             return "No data";
         }
 
-        private static string FormatLatency(double? requestLatencyMs, double? finalLatencyMs)
-        {
-            if (!requestLatencyMs.HasValue && !finalLatencyMs.HasValue)
-            {
+        private static string FormatLatency(double? requestLatencyMs, double? finalLatencyMs) {
+            if (!requestLatencyMs.HasValue && !finalLatencyMs.HasValue) {
                 return "No measurements yet.";
             }
 
@@ -1222,39 +1166,35 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             return $"{requestText}, {finalText}";
         }
 
-        private static string FormatBytes(long byteCount)
-        {
+        private static string FormatBytes(long byteCount) {
             const double kib = 1024d;
             const double mib = kib * 1024d;
             const double gib = mib * 1024d;
 
-            if (byteCount >= gib)
-            {
+            if (byteCount >= gib) {
                 return $"{byteCount / gib:F1} GiB";
             }
 
-            if (byteCount >= mib)
-            {
+            if (byteCount >= mib) {
                 return $"{byteCount / mib:F0} MiB";
             }
 
-            if (byteCount >= kib)
-            {
+            if (byteCount >= kib) {
                 return $"{byteCount / kib:F0} KiB";
             }
 
             return $"{byteCount} B";
         }
 
-        private static Rect Inset(Rect rect, float horizontal, float vertical)
-        {
-            return new Rect(rect.x + horizontal, rect.y + vertical, rect.width - (horizontal * 2f), rect.height - (vertical * 2f));
+        private static Rect Inset(Rect rect, float horizontal, float vertical) {
+            return new Rect(
+                rect.x + horizontal, rect.y + vertical, rect.width - (horizontal * 2f),
+                rect.height - (vertical * 2f)
+            );
         }
 
-        private static void DrawRect(Rect rect, Color color)
-        {
-            if (rect.width <= 0f || rect.height <= 0f)
-            {
+        private static void DrawRect(Rect rect, Color color) {
+            if (rect.width <= 0f || rect.height <= 0f) {
                 return;
             }
 
@@ -1264,39 +1204,23 @@ internal sealed class TranscriptionDebugPanel : IDisposable
             GUI.color = previousColor;
         }
 
-        private readonly struct PerformanceSample
-        {
-            public PerformanceSample(float? workerCpuPercent, float? transcriptionWorkPercent)
-            {
-                WorkerCpuPercent = workerCpuPercent;
-                TranscriptionWorkPercent = transcriptionWorkPercent;
-            }
-
-            public float? WorkerCpuPercent { get; }
-            public float? TranscriptionWorkPercent { get; }
+        private readonly struct PerformanceSample(float? workerCpuPercent, float? transcriptionWorkPercent) {
+            public float? WorkerCpuPercent { get; } = workerCpuPercent;
+            public float? TranscriptionWorkPercent { get; } = transcriptionWorkPercent;
         }
 
-        private sealed class PerformanceRingBuffer
-        {
-            private readonly PerformanceSample[] _samples;
+        private sealed class PerformanceRingBuffer(int capacity) {
+            private readonly PerformanceSample[] _samples = new PerformanceSample[Mathf.Max(1, capacity)];
             private int _start;
-            private int _count;
 
-            public PerformanceRingBuffer(int capacity)
-            {
-                _samples = new PerformanceSample[Mathf.Max(1, capacity)];
-            }
-
-            public int Count => _count;
+            public int Count { get; private set; }
 
             public int Capacity => _samples.Length;
 
-            public void Add(PerformanceSample sample)
-            {
-                if (_count < _samples.Length)
-                {
-                    _samples[(_start + _count) % _samples.Length] = sample;
-                    _count++;
+            public void Add(PerformanceSample sample) {
+                if (Count < _samples.Length) {
+                    _samples[(_start + Count) % _samples.Length] = sample;
+                    Count++;
                     return;
                 }
 
@@ -1304,9 +1228,8 @@ internal sealed class TranscriptionDebugPanel : IDisposable
                 _start = (_start + 1) % _samples.Length;
             }
 
-            public PerformanceSample GetFromOldest(int index)
-            {
-                return _samples[(_start + Mathf.Clamp(index, 0, _count - 1)) % _samples.Length];
+            public PerformanceSample GetFromOldest(int index) {
+                return _samples[(_start + Mathf.Clamp(index, 0, Count - 1)) % _samples.Length];
             }
         }
     }

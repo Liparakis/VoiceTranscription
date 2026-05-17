@@ -6,41 +6,34 @@ namespace VoiceTranscription.Harness;
 /// <summary>
 /// Simple built-in harness that logs transcription activity to the BepInEx console.
 /// </summary>
-internal sealed class ConsoleTranscriptionHarness : ITranscriptionObserver
-{
+internal sealed class ConsoleTranscriptionHarness : ITranscriptionObserver {
     private readonly ManualLogSource _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ConsoleTranscriptionHarness"/> class.
     /// </summary>
-    public ConsoleTranscriptionHarness(ManualLogSource logger)
-    {
+    public ConsoleTranscriptionHarness(ManualLogSource logger) {
         _logger = logger;
     }
 
     /// <inheritdoc />
-    public void OnSessionStarted(TranscriptSessionStartedEvent eventArgs)
-    {
+    public void OnSessionStarted(TranscriptSessionStartedEvent eventArgs) {
         _logger.LogInfo($"[Harness] Session {eventArgs.SessionId} started ({eventArgs.Source}, {eventArgs.Language}).");
     }
 
     /// <inheritdoc />
-    public void OnPartialResult(TranscriptPartialEvent eventArgs)
-    {
+    public void OnPartialResult(TranscriptPartialEvent eventArgs) {
         _logger.LogInfo($"[Harness] Partial #{eventArgs.Sequence}: {eventArgs.Text}");
     }
 
     /// <inheritdoc />
-    public void OnFinalResult(TranscriptFinalEvent eventArgs)
-    {
+    public void OnFinalResult(TranscriptFinalEvent eventArgs) {
         _logger.LogInfo($"[Harness] Final #{eventArgs.Sequence}: {eventArgs.Text}");
     }
 
     /// <inheritdoc />
-    public void OnSessionEnded(TranscriptSessionEndedEvent eventArgs)
-    {
-        if (eventArgs.WasDiscarded)
-        {
+    public void OnSessionEnded(TranscriptSessionEndedEvent eventArgs) {
+        if (eventArgs.WasDiscarded) {
             _logger.LogDebug($"[Harness] Session {eventArgs.SessionId} discarded.");
             return;
         }
@@ -49,34 +42,41 @@ internal sealed class ConsoleTranscriptionHarness : ITranscriptionObserver
     }
 
     /// <inheritdoc />
-    public void OnPhraseMatched(PhraseMatchedEvent eventArgs)
-    {
+    public void OnPhraseMatched(PhraseMatchedEvent eventArgs) {
         _logger.LogInfo($"[Harness] Phrase trigger '{eventArgs.TriggerId}' matched '{eventArgs.MatchedPhrase}'.");
     }
 
     /// <inheritdoc />
-    public void OnEngineError(TranscriptionErrorEvent eventArgs)
-    {
+    public void OnEngineError(TranscriptionErrorEvent eventArgs) {
         _logger.LogWarning($"[Harness] Engine error: {eventArgs.Message}");
     }
 
+    private string? _lastStatusLog;
+
     /// <inheritdoc />
-    public void OnWorkerStatusChanged(WorkerStatusChangedEvent eventArgs)
-    {
+    public void OnWorkerStatusChanged(WorkerStatusChangedEvent eventArgs) {
         var snapshot = eventArgs.Snapshot;
         var details = $"state={snapshot.State}, model={snapshot.ActiveModelPreset}, backend={snapshot.ActualBackend}";
-        if (!string.IsNullOrWhiteSpace(snapshot.LastError))
-        {
-            _logger.LogWarning($"[Harness] Worker status changed: {details}, error={snapshot.LastError}");
+
+        string logMessage;
+        if (!string.IsNullOrWhiteSpace(snapshot.LastError)) {
+            logMessage = $"[Harness] Worker status changed: {details}, error={snapshot.LastError}";
+        } else if (!string.IsNullOrWhiteSpace(snapshot.LastWarning)) {
+            logMessage = $"[Harness] Worker status changed: {details}, warning={snapshot.LastWarning}";
+        } else {
+            logMessage = $"[Harness] Worker status changed: {details}";
+        }
+
+        if (_lastStatusLog == logMessage) {
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(snapshot.LastWarning))
-        {
-            _logger.LogWarning($"[Harness] Worker status changed: {details}, warning={snapshot.LastWarning}");
-            return;
-        }
+        _lastStatusLog = logMessage;
 
-        _logger.LogInfo($"[Harness] Worker status changed: {details}");
+        if (!string.IsNullOrWhiteSpace(snapshot.LastError) || !string.IsNullOrWhiteSpace(snapshot.LastWarning)) {
+            _logger.LogWarning(logMessage);
+        } else {
+            _logger.LogInfo(logMessage);
+        }
     }
 }
