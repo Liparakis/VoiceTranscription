@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using VoiceTranscription.Api;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Protocol;
 
@@ -45,7 +44,6 @@ internal sealed class WorkerProfilingStore {
         var payloadBucketRows = BuildPayloadBucketRows(steadyStateSamples);
         var stageBreakdown = BuildStageBreakdown(steadyStateSamples);
         return new WorkerProfilingSnapshot(
-            samples,
             requestKindRows,
             payloadBucketRows,
             stageBreakdown,

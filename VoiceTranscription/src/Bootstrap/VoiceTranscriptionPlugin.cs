@@ -1,6 +1,5 @@
 using System;
 using BepInEx;
-using UnityEngine;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.Harness;
 using VoiceTranscription.ModelManagement;

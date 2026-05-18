@@ -75,17 +75,6 @@ internal sealed class PooledAudioBuffer : IDisposable {
     }
 
     /// <summary>
-    /// Clears the buffered contents while retaining the rented array.
-    /// </summary>
-    public void Clear() {
-        if (_disposed) {
-            throw new ObjectDisposedException(nameof(PooledAudioBuffer));
-        }
-
-        Length = 0;
-    }
-
-    /// <summary>
     /// Replaces the current buffer contents with the provided data.
     /// </summary>
     public void ReplaceWith(ReadOnlySpan<byte> data) {
