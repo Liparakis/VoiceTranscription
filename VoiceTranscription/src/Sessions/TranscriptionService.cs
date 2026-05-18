@@ -67,6 +67,34 @@ internal sealed class TranscriptionService : ITranscriptionService {
     }
 
     /// <inheritdoc />
+    public IDisposable SubscribeSessionStarted(Action<TranscriptSessionStartedEvent> callback) =>
+        Subscribe(new CallbackTranscriptObserver(onSessionStarted: callback));
+
+    /// <inheritdoc />
+    public IDisposable SubscribePartials(Action<TranscriptPartialEvent> callback) =>
+        Subscribe(new CallbackTranscriptObserver(onPartialResult: callback));
+
+    /// <inheritdoc />
+    public IDisposable SubscribeFinals(Action<TranscriptFinalEvent> callback) =>
+        Subscribe(new CallbackTranscriptObserver(onFinalResult: callback));
+
+    /// <inheritdoc />
+    public IDisposable SubscribeSessionEnded(Action<TranscriptSessionEndedEvent> callback) =>
+        Subscribe(new CallbackTranscriptObserver(onSessionEnded: callback));
+
+    /// <inheritdoc />
+    public IDisposable SubscribePhraseMatches(Action<PhraseMatchedEvent> callback) =>
+        Subscribe(new CallbackTranscriptObserver(onPhraseMatched: callback));
+
+    /// <inheritdoc />
+    public IDisposable SubscribeErrors(Action<TranscriptionErrorEvent> callback) =>
+        Subscribe(new CallbackTranscriptObserver(onEngineError: callback));
+
+    /// <inheritdoc />
+    public IDisposable SubscribeWorkerStatus(Action<WorkerStatusChangedEvent> callback) =>
+        Subscribe(new CallbackTranscriptObserver(onWorkerStatusChanged: callback));
+
+    /// <inheritdoc />
     public PhraseTriggerHandle RegisterPhraseTrigger(PhraseTriggerDefinition definition) =>
         _phraseTriggers.Register(definition);
 
@@ -210,5 +238,48 @@ internal sealed class TranscriptionService : ITranscriptionService {
                 _logger.LogWarning($"A transcription observer threw an exception and was isolated:\n{exception}");
             }
         }
+    }
+
+    private sealed class CallbackTranscriptObserver : ITranscriptObserver {
+        private readonly Action<TranscriptSessionStartedEvent>? _onSessionStarted;
+        private readonly Action<TranscriptPartialEvent>? _onPartialResult;
+        private readonly Action<TranscriptFinalEvent>? _onFinalResult;
+        private readonly Action<TranscriptSessionEndedEvent>? _onSessionEnded;
+        private readonly Action<PhraseMatchedEvent>? _onPhraseMatched;
+        private readonly Action<TranscriptionErrorEvent>? _onEngineError;
+        private readonly Action<WorkerStatusChangedEvent>? _onWorkerStatusChanged;
+
+        public CallbackTranscriptObserver(
+            Action<TranscriptSessionStartedEvent>? onSessionStarted = null,
+            Action<TranscriptPartialEvent>? onPartialResult = null,
+            Action<TranscriptFinalEvent>? onFinalResult = null,
+            Action<TranscriptSessionEndedEvent>? onSessionEnded = null,
+            Action<PhraseMatchedEvent>? onPhraseMatched = null,
+            Action<TranscriptionErrorEvent>? onEngineError = null,
+            Action<WorkerStatusChangedEvent>? onWorkerStatusChanged = null
+        ) {
+            _onSessionStarted = onSessionStarted;
+            _onPartialResult = onPartialResult;
+            _onFinalResult = onFinalResult;
+            _onSessionEnded = onSessionEnded;
+            _onPhraseMatched = onPhraseMatched;
+            _onEngineError = onEngineError;
+            _onWorkerStatusChanged = onWorkerStatusChanged;
+        }
+
+        public void OnSessionStarted(TranscriptSessionStartedEvent eventArgs) => _onSessionStarted?.Invoke(eventArgs);
+
+        public void OnPartialResult(TranscriptPartialEvent eventArgs) => _onPartialResult?.Invoke(eventArgs);
+
+        public void OnFinalResult(TranscriptFinalEvent eventArgs) => _onFinalResult?.Invoke(eventArgs);
+
+        public void OnSessionEnded(TranscriptSessionEndedEvent eventArgs) => _onSessionEnded?.Invoke(eventArgs);
+
+        public void OnPhraseMatched(PhraseMatchedEvent eventArgs) => _onPhraseMatched?.Invoke(eventArgs);
+
+        public void OnEngineError(TranscriptionErrorEvent eventArgs) => _onEngineError?.Invoke(eventArgs);
+
+        public void OnWorkerStatusChanged(WorkerStatusChangedEvent eventArgs) =>
+            _onWorkerStatusChanged?.Invoke(eventArgs);
     }
 }

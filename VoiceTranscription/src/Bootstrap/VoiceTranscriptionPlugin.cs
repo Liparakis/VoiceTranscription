@@ -1,5 +1,6 @@
 using System;
 using BepInEx;
+using VoiceTranscription.Api;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.Harness;
 using VoiceTranscription.ModelManagement;
@@ -56,6 +57,7 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin {
         _provider = provider;
         _worker = worker;
         _subscription = subscription;
+        VoiceTranscriptionServices.Current = service;
         _controlSurface = new TranscriptionControlSurface(provider, modelManager, configStore);
         _harnessSubscription = service.Subscribe(new ConsoleTranscriptionHarness(Logger));
 
@@ -88,6 +90,7 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin {
         _debugPanel = null;
 
         _controlSurface = null;
+        VoiceTranscriptionServices.Current = null;
 
         _worker?.Dispose();
         _worker = null;

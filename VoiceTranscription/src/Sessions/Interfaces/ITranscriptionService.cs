@@ -43,6 +43,41 @@ public interface ITranscriptionService {
     IDisposable Subscribe(ITranscriptObserver observer);
 
     /// <summary>
+    /// Registers one callback for session-start events.
+    /// </summary>
+    IDisposable SubscribeSessionStarted(Action<TranscriptSessionStartedEvent> callback);
+
+    /// <summary>
+    /// Registers one callback for partial transcript events.
+    /// </summary>
+    IDisposable SubscribePartials(Action<TranscriptPartialEvent> callback);
+
+    /// <summary>
+    /// Registers one callback for final transcript events.
+    /// </summary>
+    IDisposable SubscribeFinals(Action<TranscriptFinalEvent> callback);
+
+    /// <summary>
+    /// Registers one callback for session-ended events.
+    /// </summary>
+    IDisposable SubscribeSessionEnded(Action<TranscriptSessionEndedEvent> callback);
+
+    /// <summary>
+    /// Registers one callback for phrase-match events.
+    /// </summary>
+    IDisposable SubscribePhraseMatches(Action<PhraseMatchedEvent> callback);
+
+    /// <summary>
+    /// Registers one callback for transcription errors.
+    /// </summary>
+    IDisposable SubscribeErrors(Action<TranscriptionErrorEvent> callback);
+
+    /// <summary>
+    /// Registers one callback for worker status changes.
+    /// </summary>
+    IDisposable SubscribeWorkerStatus(Action<WorkerStatusChangedEvent> callback);
+
+    /// <summary>
     /// Registers a phrase trigger.
     /// </summary>
     PhraseTriggerHandle RegisterPhraseTrigger(PhraseTriggerDefinition definition);
