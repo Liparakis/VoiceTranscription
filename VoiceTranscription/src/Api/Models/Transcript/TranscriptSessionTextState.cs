@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 
-namespace VoiceTranscription.Api.Models;
+// ReSharper disable UnusedAutoPropertyAccessor.Global
+namespace VoiceTranscription.Api.Models.Transcript;
 
 /// <summary>
 /// Groups the transcript content state for one session snapshot.
 /// </summary>
-/// // ReSharper disable UnusedAutoPropertyAccessor.Global
 public sealed class TranscriptSessionTextState {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionTextState"/> class.
@@ -27,6 +27,7 @@ public sealed class TranscriptSessionTextState {
     /// <summary>
     /// Gets the finalized transcript text.
     /// </summary>
+
     public string FinalText { get; }
 
     /// <summary>

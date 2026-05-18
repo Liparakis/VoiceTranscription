@@ -1,4 +1,5 @@
 using System;
+using VoiceTranscription.Api.Triggers.Enums;
 
 namespace VoiceTranscription.Api.Triggers;
 

@@ -1,7 +1,8 @@
 using System;
+using VoiceTranscription.Api.Enums;
 using VoiceTranscription.Protocol;
 
-namespace VoiceTranscription.Api.Models;
+namespace VoiceTranscription.Api.Models.Worker;
 
 /// <summary>
 /// Immutable attribution sample captured for one worker request.

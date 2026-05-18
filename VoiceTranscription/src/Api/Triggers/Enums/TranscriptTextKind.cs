@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api.Triggers;
+namespace VoiceTranscription.Api.Triggers.Enums;
 
 /// <summary>
 /// Controls whether a trigger evaluates raw or normalized transcript text.

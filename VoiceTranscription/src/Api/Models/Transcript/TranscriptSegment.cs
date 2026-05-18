@@ -1,7 +1,7 @@
 using System;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global
-namespace VoiceTranscription.Api.Models;
+namespace VoiceTranscription.Api.Models.Transcript;
 
 /// <summary>
 /// Represents one transcript segment published by the engine.

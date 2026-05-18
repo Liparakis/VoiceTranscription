@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Enums;
 
 /// <summary>
 /// Identifies the source of transcribed audio.
@@ -12,10 +12,5 @@ public enum TranscriptionSource {
     /// <summary>
     /// Audio received on the client from another player.
     /// </summary>
-    ClientReceived,
-
-    /// <summary>
-    /// Audio observed by the server before routing.
-    /// </summary>
-    ServerReceived
+    ClientReceived
 }

@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Enums;
 
 /// <summary>
 /// Identifies the general kind of audio source that produced transcript text.

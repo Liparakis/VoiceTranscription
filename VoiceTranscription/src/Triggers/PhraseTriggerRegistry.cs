@@ -3,7 +3,10 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using VoiceTranscription.Api.Events;
 using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Models.Transcript;
 using VoiceTranscription.Api.Triggers;
+using VoiceTranscription.Api.Triggers.Enums;
+using VoiceTranscription.Api.Triggers.Identifiers;
 using VoiceTranscription.Utilities;
 
 namespace VoiceTranscription.Triggers;

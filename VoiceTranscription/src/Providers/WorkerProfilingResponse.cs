@@ -1,5 +1,6 @@
 using VoiceTranscription.Api;
 using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Models.Worker;
 using VoiceTranscription.Protocol;
 
 namespace VoiceTranscription.Providers;

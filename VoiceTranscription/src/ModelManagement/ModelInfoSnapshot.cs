@@ -1,4 +1,5 @@
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Enums;
 
 namespace VoiceTranscription.ModelManagement;
 

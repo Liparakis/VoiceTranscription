@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Enums;
 using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Models.Worker;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.ModelManagement;
 

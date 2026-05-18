@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api {
+namespace VoiceTranscription.Api.Enums {
     /// <summary>
     /// Selects the preferred transcription backend for the external worker.
     /// </summary>

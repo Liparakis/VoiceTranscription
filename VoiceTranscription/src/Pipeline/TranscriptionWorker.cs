@@ -8,6 +8,7 @@ using BepInEx.Logging;
 using VoiceTranscription.Api;
 using VoiceTranscription.Api.Config;
 using VoiceTranscription.Api.Events;
+using VoiceTranscription.Api.Identifiers;
 using VoiceTranscription.Providers.Interfaces;
 using VoiceTranscription.Sessions;
 using VoiceTranscription.Utilities;

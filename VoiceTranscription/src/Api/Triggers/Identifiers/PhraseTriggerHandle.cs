@@ -1,6 +1,6 @@
 using System;
 
-namespace VoiceTranscription.Api.Triggers;
+namespace VoiceTranscription.Api.Triggers.Identifiers;
 
 /// <summary>
 /// Identifies a registered phrase trigger.

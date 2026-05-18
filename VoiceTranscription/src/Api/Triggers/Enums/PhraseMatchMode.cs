@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api.Triggers;
+namespace VoiceTranscription.Api.Triggers.Enums;
 
 /// <summary>
 /// Controls how a phrase trigger evaluates transcript text.

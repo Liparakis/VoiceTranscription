@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Enums;
 using VoiceTranscription.Api.Events;
+using VoiceTranscription.Api.Identifiers;
 using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Models.Transcript;
 using VoiceTranscription.Buffers;
 
 namespace VoiceTranscription.Sessions;

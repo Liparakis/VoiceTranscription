@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using BepInEx.Logging;
 using VoiceTranscription.Api;
 using VoiceTranscription.Api.Config;
+using VoiceTranscription.Api.Enums;
 
 namespace VoiceTranscription.ModelManagement;
 

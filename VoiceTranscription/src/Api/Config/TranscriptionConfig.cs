@@ -1,3 +1,5 @@
+using VoiceTranscription.Api.Enums;
+
 namespace VoiceTranscription.Api.Config;
 
 /// <summary>

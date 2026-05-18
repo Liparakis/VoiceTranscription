@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api.Models;
+namespace VoiceTranscription.Api.Models.Transcript;
 
 /// <summary>
 /// Groups transcript text and chunk/finality metadata shared by transcript events.

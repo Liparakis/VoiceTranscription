@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace VoiceTranscription.Api.Models;
+namespace VoiceTranscription.Api.Models.Worker;
 
 /// <summary>
 /// Immutable snapshot of aggregated worker profiling data for the debug UI.

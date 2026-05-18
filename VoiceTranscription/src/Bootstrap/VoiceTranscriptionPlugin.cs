@@ -1,6 +1,7 @@
 using System;
 using BepInEx;
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Services;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.Harness;
 using VoiceTranscription.ModelManagement;

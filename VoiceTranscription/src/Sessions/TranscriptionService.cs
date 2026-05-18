@@ -4,9 +4,14 @@ using System.Threading;
 using BepInEx.Logging;
 using VoiceTranscription.Api;
 using VoiceTranscription.Api.Config;
+using VoiceTranscription.Api.Enums;
 using VoiceTranscription.Api.Events;
+using VoiceTranscription.Api.Interfaces;
 using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Models.Transcript;
+using VoiceTranscription.Api.Models.Worker;
 using VoiceTranscription.Api.Triggers;
+using VoiceTranscription.Api.Triggers.Identifiers;
 using VoiceTranscription.Sessions.Interfaces;
 using VoiceTranscription.Triggers;
 

@@ -1,7 +1,7 @@
-
+using VoiceTranscription.Api.Enums;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global
-namespace VoiceTranscription.Api.Models;
+namespace VoiceTranscription.Api.Models.Transcript;
 
 /// <summary>
 /// Describes the stable, adapter-agnostic identity of one transcript source.

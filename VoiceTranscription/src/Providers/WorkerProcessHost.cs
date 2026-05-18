@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using BepInEx.Logging;
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Enums;
 
 namespace VoiceTranscription.Providers;
 

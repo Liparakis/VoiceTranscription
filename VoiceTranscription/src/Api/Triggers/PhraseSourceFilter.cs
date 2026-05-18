@@ -1,5 +1,6 @@
 using System;
-using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Enums;
+using VoiceTranscription.Api.Models.Transcript;
 
 namespace VoiceTranscription.Api.Triggers;
 

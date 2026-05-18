@@ -1,7 +1,7 @@
 using VoiceTranscription.Sessions.Interfaces;
 
 // ReSharper disable UnusedMember.Global
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Services;
 
 /// <summary>
 /// Provides the current public transcription service instance for downstream mods.

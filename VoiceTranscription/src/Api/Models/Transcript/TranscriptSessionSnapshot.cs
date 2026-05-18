@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api.Models;
+namespace VoiceTranscription.Api.Models.Transcript;
 
 /// <summary>
 /// Represents an immutable view of a transcript session.

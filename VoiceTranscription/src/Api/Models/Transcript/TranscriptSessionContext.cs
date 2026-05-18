@@ -1,7 +1,9 @@
 using System;
+using VoiceTranscription.Api.Enums;
+using VoiceTranscription.Api.Identifiers;
 
 // ReSharper disable UnusedAutoPropertyAccessor.Global
-namespace VoiceTranscription.Api.Models;
+namespace VoiceTranscription.Api.Models.Transcript;
 
 /// <summary>
 /// Groups the stable identity and lifecycle metadata for one transcript session snapshot.

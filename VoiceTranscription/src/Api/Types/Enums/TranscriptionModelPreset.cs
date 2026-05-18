@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Enums;
 
 /// <summary>
 /// Identifies one known local transcription model preset.

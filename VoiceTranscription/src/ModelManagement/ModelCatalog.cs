@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Enums;
 
 namespace VoiceTranscription.ModelManagement;
 

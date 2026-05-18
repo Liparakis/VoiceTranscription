@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using VoiceTranscription.Api;
 using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Models.Transcript;
 
 namespace VoiceTranscription.Sessions;
 

@@ -2,7 +2,9 @@ using System;
 using System.Buffers;
 using SsmpVoiceChat.Common;
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Enums;
 using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Models.Transcript;
 
 namespace VoiceTranscription.Pipeline;
 
@@ -132,18 +134,6 @@ internal sealed class QueuedVoiceFrame : IDisposable {
                     speakerId: eventArgs.PlayerId?.ToString()
                 );
                 return true;
-
-            case VoiceFrameSource.ServerReceived:
-                transcriptionSource = TranscriptionSource.ServerReceived;
-                sourceContext = new TranscriptionSourceContext(
-                    TranscriptionSourceKind.Remote,
-                    eventArgs.PlayerId.HasValue ? $"server-player-{eventArgs.PlayerId.Value}" : "remote-server",
-                    eventArgs.PlayerId.HasValue ? $"ServerPlayer:{eventArgs.PlayerId.Value}" : "ServerReceived",
-                    isLocal: false,
-                    speakerId: eventArgs.PlayerId?.ToString()
-                );
-                return true;
-
             default:
                 transcriptionSource = default;
                 sourceContext = null!;

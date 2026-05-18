@@ -1,4 +1,6 @@
-namespace VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Enums;
+
+namespace VoiceTranscription.Api.Models.Worker;
 
 /// <summary>
 /// Immutable snapshot of the external worker status exposed to observers and UI.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Models.Worker;
 using VoiceTranscription.Protocol;
 
 namespace VoiceTranscription.Providers;
