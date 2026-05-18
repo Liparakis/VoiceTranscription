@@ -293,6 +293,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
 
             if (response.status == WorkerResponseStatus.Ok) {
                 var text = string.IsNullOrWhiteSpace(response.message) ? null : response.message;
+                LogRequestResult(requestKind, pcm16Data.Length, sampleRate, channels, response.status, stopwatch.Elapsed, text);
                 PublishStatus(
                     CreateStatus(
                         _status.State,
@@ -313,6 +314,9 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
                 return text;
             }
 
+            LogRequestResult(
+                requestKind, pcm16Data.Length, sampleRate, channels, response.status, stopwatch.Elapsed, response.message
+            );
             HandleRuntimeFailure(response.message, null);
             return null;
         } catch (Exception exception) {
@@ -389,6 +393,23 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
             _logger.LogWarning("Attempting one bounded worker auto-restart after failure.");
             Restart();
         }
+    }
+
+    private void LogRequestResult(
+        WorkerRequestKind requestKind,
+        int pcmBytes,
+        int sampleRate,
+        byte channels,
+        WorkerResponseStatus status,
+        TimeSpan elapsed,
+        string? text
+    ) {
+        _logger.LogInfo(
+            $"[WorkerRequest] kind={requestKind} status={status} " +
+            $"pcmBytes={pcmBytes} sampleRate={sampleRate} channels={channels} " +
+            $"elapsedMs={elapsed.TotalMilliseconds:F0} textBytes={text?.Length ?? 0} " +
+            $"empty={(string.IsNullOrWhiteSpace(text) ? "true" : "false")}"
+        );
     }
 
     private void PublishFailure(string message, string? lastWarning) {

@@ -90,6 +90,16 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     private DateTime LastPartialAttemptUtc { get; set; } = DateTime.MinValue;
 
     /// <summary>
+    /// Gets the observed wall-clock latency of the most recent completed partial request.
+    /// </summary>
+    private TimeSpan LastPartialLatency { get; set; } = TimeSpan.Zero;
+
+    /// <summary>
+    /// Gets a value indicating whether this session has completed at least one partial request.
+    /// </summary>
+    public bool HasObservedPartialLatency { get; private set; }
+
+    /// <summary>
     /// Appends one frame to the session and updates session counters.
     /// </summary>
     public bool TryAppend(
@@ -176,6 +186,19 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// Records that a partial attempt was made.
     /// </summary>
     public void RecordPartialAttempt(DateTime utcNow) => LastPartialAttemptUtc = utcNow;
+
+    /// <summary>
+    /// Records that a partial attempt completed and stores its observed latency.
+    /// </summary>
+    public void RecordPartialCompletion(TimeSpan latency) {
+        LastPartialLatency = latency < TimeSpan.Zero ? TimeSpan.Zero : latency;
+        HasObservedPartialLatency = true;
+    }
+
+    /// <summary>
+    /// Gets the observed wall-clock latency of the most recent completed partial request.
+    /// </summary>
+    public TimeSpan GetLastPartialLatency() => LastPartialLatency;
 
     /// <summary>
     /// Records a partial transcript if it changed.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using BepInEx.Logging;
@@ -14,6 +15,7 @@ namespace VoiceTranscription.Pipeline;
 /// Processes queued voice frames on a single background worker for deterministic sessioning and provider calls.
 /// </summary>
 internal sealed class TranscriptionWorker : IDisposable {
+    private const double PartialLatencyMultiplier = 1.25d;
     private readonly BlockingCollection<QueuedVoiceFrame> _queue;
     private readonly TranscriptionConfig _config;
     private readonly TranscriptionService _service;
@@ -26,6 +28,12 @@ internal sealed class TranscriptionWorker : IDisposable {
     private Task? _workerTask;
     private long _nextSessionId;
     private ActiveTranscriptSession? _activeSession;
+    private int _partialAttemptCount;
+    private int _partialSentCount;
+    private int _partialCadenceSkipCount;
+    private int _partialStaleSkipCount;
+    private int _partialEmptyResultCount;
+    private int _partialPublishedCount;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptionWorker"/> class.
@@ -128,23 +136,75 @@ internal sealed class TranscriptionWorker : IDisposable {
 
         if (_config.EnablePartialResults &&
             session.HasPublishedStart &&
-            frame.HasSpeech &&
-            session.CanAttemptPartial(frame.ReceivedAtUtc, _partialInterval)) {
-            var bufferedAudioDurationMs = session.GetBufferedAudioDurationMs();
-            if (bufferedAudioDurationMs >= _config.PartialMinAudioMs) {
-                session.RecordPartialAttempt(frame.ReceivedAtUtc);
-                var partialAudio = session.GetTrailingAudio(GetPartialWindowBytes(session));
-                var partialText = await _provider.TranscribePartialAsync(
-                    partialAudio, session.SampleRate, session.Channels, cancellationToken
-                ).ConfigureAwait(false);
-                var normalizedPartial = TextNormalizer.Normalize(partialText);
-                var partialEvent = session.UpdatePartial(
-                    partialText ?? string.Empty, normalizedPartial, frame.ReceivedAtUtc
+            frame.HasSpeech) {
+            var partialDecisionNow = DateTime.UtcNow;
+            var adaptiveInterval = GetAdaptivePartialInterval(session);
+            if (!session.CanAttemptPartial(partialDecisionNow, adaptiveInterval)) {
+                _partialCadenceSkipCount++;
+                _logger.LogDebug(
+                    $"[Scheduling] partial skipped reason=cadence session={session.SessionId} " +
+                    $"cooldownMs={adaptiveInterval.TotalMilliseconds:F0} " +
+                    $"attempted={_partialAttemptCount} sent={_partialSentCount} " +
+                    $"cadenceSkips={_partialCadenceSkipCount} staleSkips={_partialStaleSkipCount}"
                 );
-                if (partialEvent != null) {
-                    _service.PublishPartial(
-                        partialEvent, session.CreateSnapshot(isActive: true, wasDiscarded: false, endedAtUtc: null)
+            } else {
+                var bufferedAudioDurationMs = session.GetBufferedAudioDurationMs();
+                if (bufferedAudioDurationMs >= _config.PartialMinAudioMs) {
+                    _partialAttemptCount++;
+                    var partialWindowBytes = GetPartialWindowBytes(session);
+                    var partialWindowDurationMs = GetAudioDurationMs(
+                        partialWindowBytes, session.SampleRate, session.Channels
                     );
+                    if (ShouldSkipLikelyStalePartial(session, partialWindowDurationMs)) {
+                        _partialStaleSkipCount++;
+                        _logger.LogDebug(
+                            $"[Scheduling] partial skipped reason=stale session={session.SessionId} " +
+                            $"windowMs={partialWindowDurationMs} " +
+                            $"predictedLatencyMs={session.GetLastPartialLatency().TotalMilliseconds:F0} " +
+                            $"attempted={_partialAttemptCount} sent={_partialSentCount} " +
+                            $"cadenceSkips={_partialCadenceSkipCount} staleSkips={_partialStaleSkipCount}"
+                        );
+                    } else {
+                        session.RecordPartialAttempt(partialDecisionNow);
+                        var partialAudio = session.GetTrailingAudio(partialWindowBytes);
+                        _partialSentCount++;
+                        _logger.LogInfo(
+                            $"[Scheduling] partial send session={session.SessionId} " +
+                            $"attempt={_partialAttemptCount} sent={_partialSentCount} " +
+                            $"bufferedMs={bufferedAudioDurationMs} windowMs={partialWindowDurationMs} " +
+                            $"cooldownMs={adaptiveInterval.TotalMilliseconds:F0} pcmBytes={partialAudio.Length}"
+                        );
+
+                        var partialStopwatch = Stopwatch.StartNew();
+                        var partialText = await _provider.TranscribePartialAsync(
+                            partialAudio, session.SampleRate, session.Channels, cancellationToken
+                        ).ConfigureAwait(false);
+                        partialStopwatch.Stop();
+                        session.RecordPartialCompletion(partialStopwatch.Elapsed);
+
+                        var normalizedPartial = TextNormalizer.Normalize(partialText);
+                        var partialEvent = session.UpdatePartial(
+                            partialText ?? string.Empty, normalizedPartial, frame.ReceivedAtUtc
+                        );
+                        if (partialEvent != null) {
+                            _partialPublishedCount++;
+                            _service.PublishPartial(
+                                partialEvent, session.CreateSnapshot(isActive: true, wasDiscarded: false, endedAtUtc: null)
+                            );
+                            _logger.LogInfo(
+                                $"[Scheduling] partial publish session={session.SessionId} " +
+                                $"elapsedMs={partialStopwatch.Elapsed.TotalMilliseconds:F0} " +
+                                $"textBytes={partialText?.Length ?? 0} published={_partialPublishedCount}"
+                            );
+                        } else {
+                            _partialEmptyResultCount++;
+                            _logger.LogDebug(
+                                $"[Scheduling] partial noop session={session.SessionId} " +
+                                $"elapsedMs={partialStopwatch.Elapsed.TotalMilliseconds:F0} " +
+                                $"textBytes={partialText?.Length ?? 0} emptyOrDuplicate={_partialEmptyResultCount}"
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -157,6 +217,7 @@ internal sealed class TranscriptionWorker : IDisposable {
     }
 
     private ActiveTranscriptSession CreateSession(DateTime startedAtUtc, int sampleRate, byte channels) {
+        ResetPartialStats();
         // Pre-renting the full bounded buffer avoids growth allocations during the hot session lifetime.
         var maxAudioBytes = sampleRate * channels * 2 * _config.MaxUtteranceMs / 1000;
         return new ActiveTranscriptSession(
@@ -178,15 +239,68 @@ internal sealed class TranscriptionWorker : IDisposable {
         return desiredBytes - (desiredBytes % Math.Max(2 * session.Channels, 2));
     }
 
+    private TimeSpan GetAdaptivePartialInterval(ActiveTranscriptSession session) {
+        var adaptiveInterval = _partialInterval;
+        if (!session.HasObservedPartialLatency) {
+            return adaptiveInterval;
+        }
+
+        var measuredLatency = session.GetLastPartialLatency();
+        var scaledLatency = TimeSpan.FromMilliseconds(Math.Ceiling(measuredLatency.TotalMilliseconds * PartialLatencyMultiplier));
+        if (scaledLatency > adaptiveInterval) {
+            adaptiveInterval = scaledLatency;
+        }
+
+        return adaptiveInterval;
+    }
+
+    private static int GetAudioDurationMs(int audioLengthBytes, int sampleRate, byte channels) {
+        if (audioLengthBytes <= 0 || sampleRate <= 0 || channels <= 0) {
+            return 0;
+        }
+
+        var bytesPerSecond = sampleRate * channels * 2;
+        if (bytesPerSecond <= 0) {
+            return 0;
+        }
+
+        return (int) (audioLengthBytes * 1000L / bytesPerSecond);
+    }
+
+    private static bool ShouldSkipLikelyStalePartial(ActiveTranscriptSession session, int partialWindowDurationMs) {
+        if (!session.HasObservedPartialLatency || partialWindowDurationMs <= 0) {
+            return false;
+        }
+
+        return session.GetLastPartialLatency() >= TimeSpan.FromMilliseconds(partialWindowDurationMs);
+    }
+
+    private void ResetPartialStats() {
+        _partialAttemptCount = 0;
+        _partialSentCount = 0;
+        _partialCadenceSkipCount = 0;
+        _partialStaleSkipCount = 0;
+        _partialEmptyResultCount = 0;
+        _partialPublishedCount = 0;
+    }
+
     private async Task FinalizeSessionAsync(
         ActiveTranscriptSession session,
         DateTime completedAtUtc,
         CancellationToken cancellationToken
     ) {
         if (session.HasPublishedStart) {
+            _logger.LogInfo(
+                $"[Scheduling] final send session={session.SessionId} " +
+                $"audioBytes={session.GetAudio().Length} sampleRate={session.SampleRate} channels={session.Channels} " +
+                $"partialAttempts={_partialAttemptCount} partialSent={_partialSentCount} " +
+                $"cadenceSkips={_partialCadenceSkipCount} staleSkips={_partialStaleSkipCount}"
+            );
+            var finalStopwatch = Stopwatch.StartNew();
             var finalText = await _provider.TranscribeFinalAsync(
                 session.GetAudio(), session.SampleRate, session.Channels, cancellationToken
             ).ConfigureAwait(false);
+            finalStopwatch.Stop();
             var normalizedFinal = TextNormalizer.Normalize(finalText);
             var finalEvent = session.UpdateFinal(finalText ?? string.Empty, normalizedFinal, completedAtUtc);
             if (finalEvent != null) {
@@ -194,6 +308,14 @@ internal sealed class TranscriptionWorker : IDisposable {
                     finalEvent, session.CreateSnapshot(isActive: true, wasDiscarded: false, endedAtUtc: null)
                 );
             }
+
+            _logger.LogInfo(
+                $"[Scheduling] final complete session={session.SessionId} " +
+                $"elapsedMs={finalStopwatch.Elapsed.TotalMilliseconds:F0} " +
+                $"textBytes={finalText?.Length ?? 0} partialAttempts={_partialAttemptCount} " +
+                $"partialSent={_partialSentCount} partialPublished={_partialPublishedCount} " +
+                $"partialNoops={_partialEmptyResultCount}"
+            );
 
             var wasDiscarded = string.IsNullOrEmpty(normalizedFinal);
             var endedSnapshot = session.CreateSnapshot(

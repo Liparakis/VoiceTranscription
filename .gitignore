@@ -1,11 +1,77 @@
+# =========================
+# C# / .NET
+# =========================
 [Bb]in/
 [Oo]bj/
-/packages/
-/.idea/
-*.suo
+[Ll]og/
+[Tt]est[Rr]esult*/
 *.user
-*.userosscache
-*.sln.docstates
 *.rsuser
-riderModule.iml
-/_ReSharper.Caches/
+*.suo
+*.cache
+*.tmp
+
+# Rider / JetBrains
+.idea/
+*.DotSettings.user
+
+# Visual Studio
+.vs/
+
+# =========================
+# C++ / Native
+# =========================
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.exe
+*.exp
+*.pdb
+*.ilk
+*.idb
+*.ipch
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake-build-*/
+compile_commands.json
+Makefile
+build.ninja
+.ninja_deps
+.ninja_log
+
+# Native build folders
+build/
+Build/
+out/
+Out/
+x64/
+x86/
+Debug/
+Release/
+
+# clang / gcc
+.clangd/
+.cache/
+*.dSYM/
+*.gcda
+*.gcno
+
+# =========================
+# whisper.cpp submodule
+# =========================
+vendor/whisper.cpp-1.8.2/build/
+vendor/whisper.cpp-1.8.2/out/
+vendor/whisper.cpp-1.8.2/bin/
+vendor/whisper.cpp-1.8.2/models/
+
+# =========================
+# Misc
+# =========================
+*.log
+*.tmp
