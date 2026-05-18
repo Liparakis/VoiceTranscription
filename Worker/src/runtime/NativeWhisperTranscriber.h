@@ -29,7 +29,12 @@ public:
     NativeWhisperTranscriber(const NativeWhisperTranscriber &) = delete;
     NativeWhisperTranscriber & operator=(const NativeWhisperTranscriber &) = delete;
 
-    [[nodiscard]] std::string transcribe(std::span<const std::uint8_t> pcm16Data, int sampleRate, std::uint8_t channels);
+    [[nodiscard]] std::string transcribe(
+        std::span<const std::uint8_t> pcm16Data,
+        int sampleRate,
+        std::uint8_t channels,
+        WorkerProfilingData * profiling
+    );
     [[nodiscard]] std::string_view backendName() const;
     [[nodiscard]] WorkerBackendPreference activeBackend() const;
 

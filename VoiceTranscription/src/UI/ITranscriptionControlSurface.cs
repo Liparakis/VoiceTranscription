@@ -15,6 +15,11 @@ internal interface ITranscriptionControlSurface {
     WorkerStatusSnapshot GetWorkerStatus();
 
     /// <summary>
+    /// Gets the current worker profiling snapshot for the debug UI.
+    /// </summary>
+    WorkerProfilingSnapshot GetWorkerProfilingSnapshot();
+
+    /// <summary>
     /// Gets the known models with local availability information.
     /// </summary>
     IReadOnlyList<ModelInfoSnapshot> GetKnownModels();

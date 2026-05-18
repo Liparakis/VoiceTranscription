@@ -31,6 +31,9 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
     public WorkerStatusSnapshot GetWorkerStatus() => _provider.GetStatus();
 
     /// <inheritdoc />
+    public WorkerProfilingSnapshot GetWorkerProfilingSnapshot() => _provider.GetProfilingSnapshot();
+
+    /// <inheritdoc />
     public IReadOnlyList<ModelInfoSnapshot> GetKnownModels() {
         var status = _provider.GetStatus();
         return _modelManager.GetKnownModels(status.ActiveModelPath);

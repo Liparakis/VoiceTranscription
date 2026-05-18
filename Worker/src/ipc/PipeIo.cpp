@@ -7,6 +7,27 @@
 
 namespace worker {
 
+namespace {
+
+void writeProfilingData(HANDLE pipe, const WorkerProfilingData & profiling) {
+    const auto requestKind = static_cast<std::uint8_t>(profiling.requestKind);
+    const auto backend = static_cast<std::int32_t>(profiling.backend);
+    writeAll(pipe, &requestKind, sizeof(requestKind));
+    writeAll(pipe, &backend, sizeof(backend));
+    writeAll(pipe, &profiling.pcmBytes, sizeof(profiling.pcmBytes));
+    writeAll(pipe, &profiling.sampleRate, sizeof(profiling.sampleRate));
+    writeAll(pipe, &profiling.channels, sizeof(profiling.channels));
+    writeAll(pipe, &profiling.outputSampleCount, sizeof(profiling.outputSampleCount));
+    writeAll(pipe, &profiling.readElapsedUs, sizeof(profiling.readElapsedUs));
+    writeAll(pipe, &profiling.convertElapsedUs, sizeof(profiling.convertElapsedUs));
+    writeAll(pipe, &profiling.whisperElapsedUs, sizeof(profiling.whisperElapsedUs));
+    writeAll(pipe, &profiling.textAssemblyElapsedUs, sizeof(profiling.textAssemblyElapsedUs));
+    writeAll(pipe, &profiling.responseElapsedUs, sizeof(profiling.responseElapsedUs));
+    writeAll(pipe, &profiling.totalElapsedUs, sizeof(profiling.totalElapsedUs));
+}
+
+} // namespace
+
 void readExactly(HANDLE pipe, void * buffer, std::size_t length) {
     auto * cursor = static_cast<std::byte *>(buffer);
     std::size_t totalRead = 0;
@@ -59,7 +80,12 @@ std::size_t encode7BitEncodedInt(std::uint32_t value, std::uint8_t * output) {
     return count;
 }
 
-void writeResponse(HANDLE pipe, WorkerResponseStatus status, std::string_view message) {
+void writeResponse(
+    HANDLE pipe,
+    WorkerResponseStatus status,
+    std::string_view message,
+    const WorkerProfilingData * profiling
+) {
     std::array<std::uint8_t, 6> header {};
     header[0] = static_cast<std::uint8_t>(status);
     const auto lengthBytes = encode7BitEncodedInt(static_cast<std::uint32_t>(message.size()), header.data() + 1);
@@ -67,6 +93,14 @@ void writeResponse(HANDLE pipe, WorkerResponseStatus status, std::string_view me
     writeAll(pipe, header.data(), 1 + lengthBytes);
     if (!message.empty()) {
         writeAll(pipe, message.data(), message.size());
+    }
+
+    const auto hasProfiling = static_cast<std::uint8_t>(profiling != nullptr ? 1 : 0);
+    writeAll(pipe, &hasProfiling, sizeof(hasProfiling));
+    if (profiling != nullptr) {
+        const auto version = WorkerProfilingVersion;
+        writeAll(pipe, &version, sizeof(version));
+        writeProfilingData(pipe, *profiling);
     }
 
     FlushFileBuffers(pipe);

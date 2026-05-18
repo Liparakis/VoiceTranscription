@@ -40,6 +40,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             Models,
             Settings,
             Diagnostics,
+            Profiling,
         }
 
         private const float RefreshIntervalSeconds = 0.25f;
@@ -67,6 +68,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
         private Vector2 _modelScrollPosition;
         private Vector2 _settingsScrollPosition;
         private Vector2 _diagnosticsScrollPosition;
+        private Vector2 _profilingScrollPosition;
         private bool _visible = true;
         private float _nextRefreshAtUnscaledTime;
         private int _selectedModelIndex = -1;
@@ -224,6 +226,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             DrawSidebarButton(PanelTab.Models, "Models");
             DrawSidebarButton(PanelTab.Settings, "Settings");
             DrawSidebarButton(PanelTab.Diagnostics, "Diagnostics");
+            DrawSidebarButton(PanelTab.Profiling, "Profiling");
 
             GUILayout.FlexibleSpace();
             GUILayout.Label("F8 hide/show", _tinyMutedStyle);
@@ -245,6 +248,9 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                     break;
                 case PanelTab.Diagnostics:
                     DrawDiagnosticsTab(status, downloadSnapshot);
+                    break;
+                case PanelTab.Profiling:
+                    DrawProfilingTab(status);
                     break;
             }
 
@@ -670,6 +676,31 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             GUILayout.EndScrollView();
         }
 
+        private void DrawProfilingTab(WorkerStatusSnapshot status) {
+            var snapshot = _controlSurface!.GetWorkerProfilingSnapshot();
+
+            GUILayout.Label("Backend Profiling", _sectionStyle);
+            GUILayout.Label(
+                "Live backend attribution for worker requests. This is not scheduler timing and should explain where the fixed latency floor actually lives.",
+                _mutedStyle
+            );
+            GUILayout.Space(8f);
+
+            _profilingScrollPosition = GUILayout.BeginScrollView(_profilingScrollPosition, GUILayout.Height(385f));
+            DrawSettingsGroup(
+                "Overview",
+                () => {
+                    DrawKeyValue("Backend", $"{status.RequestedBackend} -> {status.ActualBackend}");
+                    DrawKeyValue("Samples", snapshot.TotalSampleCount.ToString());
+                    DrawKeyValue("Latest Latency", FormatLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs));
+                }
+            );
+            DrawProfilingAggregateGroup("By Request Kind", snapshot.RequestKindRows);
+            DrawProfilingAggregateGroup("By Payload Bucket", snapshot.PayloadBucketRows);
+            DrawProfilingStageBreakdown(snapshot.StageBreakdown);
+            GUILayout.EndScrollView();
+        }
+
         private void DrawContextActions(WorkerStatusSnapshot status, ModelDownloadSnapshot downloadSnapshot) {
             GUILayout.BeginHorizontal();
 
@@ -755,6 +786,47 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             drawContent();
             GUILayout.EndVertical();
             GUILayout.Space(6f);
+        }
+
+        private void DrawProfilingAggregateGroup(string title, IReadOnlyList<WorkerProfilingAggregateRow> rows) {
+            DrawSettingsGroup(
+                title,
+                () => {
+                    if (rows.Count == 0) {
+                        GUILayout.Label("No samples yet.", _tinyMutedStyle);
+                        return;
+                    }
+
+                    foreach (var row in rows) {
+                        GUILayout.BeginVertical(_cardStyle);
+                        GUILayout.Label(row.Label, _sectionStyle);
+                        DrawKeyValue("Count", row.SampleCount.ToString());
+                        DrawKeyValue("Median Roundtrip", $"{row.MedianRoundTripMs:F0} ms");
+                        DrawKeyValue("P95 Roundtrip", $"{row.P95RoundTripMs:F0} ms");
+                        DrawKeyValue("Median Native", $"{row.MedianNativeTotalMs:F0} ms");
+                        DrawKeyValue("Median whisper_full", $"{row.MedianWhisperMs:F0} ms");
+                        DrawKeyValue("Median Convert", $"{row.MedianConvertMs:F0} ms");
+                        DrawKeyValue("Median Overhead", $"{row.MedianManagedOverheadMs:F0} ms");
+                        GUILayout.EndVertical();
+                        GUILayout.Space(4f);
+                    }
+                }
+            );
+        }
+
+        private void DrawProfilingStageBreakdown(WorkerProfilingStageBreakdown breakdown) {
+            DrawSettingsGroup(
+                "Median Stage Breakdown",
+                () => {
+                    DrawKeyValue("Pipe Read", $"{breakdown.ReadMedianMs:F0} ms");
+                    DrawKeyValue("Convert / Resample", $"{breakdown.ConvertMedianMs:F0} ms");
+                    DrawKeyValue("whisper_full", $"{breakdown.WhisperMedianMs:F0} ms");
+                    DrawKeyValue("Text Assembly", $"{breakdown.TextAssemblyMedianMs:F0} ms");
+                    DrawKeyValue("Response Write", $"{breakdown.ResponseMedianMs:F0} ms");
+                    DrawKeyValue("Native Total", $"{breakdown.NativeTotalMedianMs:F0} ms");
+                    DrawKeyValue("Roundtrip Total", $"{breakdown.RoundTripMedianMs:F0} ms");
+                }
+            );
         }
 
         private bool DrawToggle(bool value, string label, string description) {

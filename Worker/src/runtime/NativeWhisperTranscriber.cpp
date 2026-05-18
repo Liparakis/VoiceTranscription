@@ -1,6 +1,7 @@
 #include "NativeWhisperTranscriber.h"
 
 #include <cctype>
+#include <chrono>
 #include <iostream>
 #include <limits>
 #include <sstream>
@@ -43,18 +44,24 @@ NativeWhisperTranscriber::~NativeWhisperTranscriber() {
 std::string NativeWhisperTranscriber::transcribe(
     std::span<const std::uint8_t> pcm16Data,
     int sampleRate,
-    std::uint8_t channels
+    std::uint8_t channels,
+    WorkerProfilingData * profiling
 ) {
+    const auto convertStartedAt = std::chrono::steady_clock::now();
     convertToFloatSamples(pcm16Data, sampleRate, channels, sampleBuffer_);
+    const auto convertFinishedAt = std::chrono::steady_clock::now();
 
     if (sampleBuffer_.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
         throw std::runtime_error("PCM payload is too large for whisper_full.");
     }
 
+    const auto whisperStartedAt = std::chrono::steady_clock::now();
     if (api_.full(context_, fullParams_, sampleBuffer_.data(), static_cast<int>(sampleBuffer_.size())) != 0) {
         throw std::runtime_error("whisper_full failed.");
     }
+    const auto whisperFinishedAt = std::chrono::steady_clock::now();
 
+    const auto textStartedAt = std::chrono::steady_clock::now();
     const auto segmentCount = api_.fullNSegments(context_);
     std::string joined;
     joined.reserve(128);
@@ -74,6 +81,21 @@ std::string NativeWhisperTranscriber::transcribe(
         }
 
         joined.append(trimmed.data(), trimmed.size());
+    }
+    const auto textFinishedAt = std::chrono::steady_clock::now();
+
+    if (profiling != nullptr) {
+        profiling->backend = activeBackend_;
+        profiling->outputSampleCount = static_cast<std::int32_t>(sampleBuffer_.size());
+        profiling->convertElapsedUs = static_cast<std::int32_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(convertFinishedAt - convertStartedAt).count()
+        );
+        profiling->whisperElapsedUs = static_cast<std::int32_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(whisperFinishedAt - whisperStartedAt).count()
+        );
+        profiling->textAssemblyElapsedUs = static_cast<std::int32_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(textFinishedAt - textStartedAt).count()
+        );
     }
 
     return joined;
@@ -140,11 +162,12 @@ whisper_context * NativeWhisperTranscriber::tryInitializeContext(
     auto contextParams = api.contextDefaultParams();
     contextParams.use_gpu = useGpu;
     contextParams.gpu_device = gpuDevice;
-    contextParams.flash_attn = false;
+    contextParams.flash_attn = useGpu;
     auto * context = api.initFromFileWithParams(modelPath, contextParams);
     std::cerr
         << "Worker backend init: initFromFileWithParams(use_gpu=" << (useGpu ? "true" : "false")
         << ", gpu_device=" << gpuDevice
+        << ", flash_attn=" << (contextParams.flash_attn ? "true" : "false")
         << ") -> " << (context == nullptr ? "null" : "ok")
         << '\n';
     return context;

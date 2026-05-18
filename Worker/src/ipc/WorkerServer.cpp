@@ -97,25 +97,39 @@ int runServer(const WorkerOptions & options, const WhisperApi & api) {
         try {
             const auto requestKind = static_cast<WorkerRequestKind>(readPrimitive<std::uint8_t>(pipe.get()));
             if (requestKind == WorkerRequestKind::Ping) {
-                writeResponse(pipe.get(), WorkerResponseStatus::Ok, readyResponse);
+                writeResponse(pipe.get(), WorkerResponseStatus::Ok, readyResponse, nullptr);
                 continue;
             }
 
+            const auto readStartedAt = std::chrono::steady_clock::now();
             const auto sampleRate = readPrimitive<std::int32_t>(pipe.get());
             const auto channels = readPrimitive<std::uint8_t>(pipe.get());
             const auto payloadLength = readPrimitive<std::int32_t>(pipe.get());
             readAudioPayload(pipe.get(), payloadLength, payload);
+            const auto readFinishedAt = std::chrono::steady_clock::now();
 
-            const auto startedAt = std::chrono::steady_clock::now();
+            WorkerProfilingData profiling {};
+            profiling.requestKind = requestKind;
+            profiling.backend = transcriber.activeBackend();
+            profiling.pcmBytes = static_cast<std::int32_t>(payload.size());
+            profiling.sampleRate = sampleRate;
+            profiling.channels = channels;
+            profiling.readElapsedUs = static_cast<std::int32_t>(
+                std::chrono::duration_cast<std::chrono::microseconds>(readFinishedAt - readStartedAt).count()
+            );
+
+            const auto activeStartedAt = readStartedAt;
             const auto transcript = transcriber.transcribe(
                 std::span<const std::uint8_t>(payload.data(), payload.size()),
                 sampleRate,
-                channels
+                channels,
+                &profiling
             );
-            const auto finishedAt = std::chrono::steady_clock::now();
-            const auto elapsedMs =
-                std::chrono::duration_cast<std::chrono::milliseconds>(finishedAt - startedAt).count();
+            const auto activeFinishedAt = std::chrono::steady_clock::now();
             const auto outputSampleCount = estimateOutputSampleCount(payload.size(), sampleRate, channels);
+            if (profiling.outputSampleCount == 0 && outputSampleCount != 0) {
+                profiling.outputSampleCount = static_cast<std::int32_t>(outputSampleCount);
+            }
 
             std::cerr
                 << "transcribe kind=" << requestKindName(requestKind)
@@ -128,17 +142,22 @@ int runServer(const WorkerOptions & options, const WhisperApi & api) {
             }
 
             std::cerr
-                << " elapsedMs=" << elapsedMs
+                << " elapsedMs="
+                << std::chrono::duration_cast<std::chrono::milliseconds>(activeFinishedAt - activeStartedAt).count()
                 << " textBytes=" << transcript.size()
                 << '\n';
 
-            writeResponse(pipe.get(), WorkerResponseStatus::Ok, transcript);
+            profiling.responseElapsedUs = 0;
+            profiling.totalElapsedUs = static_cast<std::int32_t>(
+                std::chrono::duration_cast<std::chrono::microseconds>(activeFinishedAt - activeStartedAt).count()
+            );
+            writeResponse(pipe.get(), WorkerResponseStatus::Ok, transcript, &profiling);
         } catch (const std::runtime_error & exception) {
             if (std::string_view(exception.what()) == "PIPE_CLOSED") {
                 return 0;
             }
 
-            writeResponse(pipe.get(), WorkerResponseStatus::Error, exception.what());
+            writeResponse(pipe.get(), WorkerResponseStatus::Error, exception.what(), nullptr);
         }
     }
 }

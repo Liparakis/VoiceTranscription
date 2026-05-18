@@ -22,6 +22,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
     private readonly TranscriptionConfigStore _configStore;
     private readonly ModelManager _modelManager;
     private readonly ManualLogSource _logger;
+    private readonly WorkerProfilingStore _profilingStore = new();
     private readonly SemaphoreSlim _requestLock = new(1, 1);
     private readonly object _stateSync = new();
     private WorkerProcessHost? _workerProcess;
@@ -76,6 +77,11 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
     /// Gets the current worker status.
     /// </summary>
     public WorkerStatusSnapshot GetStatus() => _status;
+
+    /// <summary>
+    /// Gets one aggregated profiling snapshot for the debug UI.
+    /// </summary>
+    public WorkerProfilingSnapshot GetProfilingSnapshot() => _profilingStore.CreateSnapshot();
 
     /// <inheritdoc />
     public void Initialize() {
@@ -228,7 +234,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
                            )
                            .GetAwaiter()
                            .GetResult();
-            var actualBackend = ParseBackend(response.message);
+            var actualBackend = ParseBackend(response.Message);
             var warning = BuildBackendWarning(backend, actualBackend, config.FallbackToCpu);
             var failureMessage = BuildBackendFailure(backend, actualBackend, config.FallbackToCpu);
             var state = failureMessage != null
@@ -290,9 +296,12 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
                 requestKind, pcm16Data, sampleRate, channels, cancellationToken
             ).ConfigureAwait(false);
             stopwatch.Stop();
+            if (response.ProfilingSample != null) {
+                _profilingStore.Add(response.ProfilingSample.WithRoundTrip(stopwatch.Elapsed.TotalMilliseconds));
+            }
 
-            if (response.status == WorkerResponseStatus.Ok) {
-                var text = string.IsNullOrWhiteSpace(response.message) ? null : response.message;
+            if (response.Status == WorkerResponseStatus.Ok) {
+                var text = string.IsNullOrWhiteSpace(response.Message) ? null : response.Message;
                 //LogRequestResult(requestKind, pcm16Data.Length, sampleRate, channels, response.status,
                 // stopwatch.Elapsed, text);
                 PublishStatus(
@@ -317,7 +326,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
 
             //LogRequestResult(requestKind, pcm16Data.Length, sampleRate, channels, response.status, stopwatch.Elapsed,
             // response.message);
-            HandleRuntimeFailure(response.message, null);
+            HandleRuntimeFailure(response.Message, null);
             return null;
         } catch (Exception exception) {
             HandleRuntimeFailure(exception.Message, exception);
@@ -325,7 +334,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
         }
     }
 
-    private async Task<(WorkerResponseStatus status, string message)> ExecuteRequestWithTimeoutAsync(
+    private async Task<WorkerProfilingResponse> ExecuteRequestWithTimeoutAsync(
         WorkerRequestKind requestKind,
         ReadOnlyMemory<byte> pcm16Data,
         int sampleRate,
@@ -355,7 +364,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
         }
     }
 
-    private (WorkerResponseStatus status, string message) SendRequestCore(
+    private WorkerProfilingResponse SendRequestCore(
         WorkerRequestKind requestKind,
         ReadOnlyMemory<byte> pcm16Data,
         int sampleRate,
@@ -377,7 +386,47 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
 
         var status = (WorkerResponseStatus) _reader.ReadByte();
         var message = _reader.ReadString();
-        return (status, message);
+        var hasProfiling = _reader.ReadBoolean();
+        if (!hasProfiling) {
+            return new WorkerProfilingResponse(status, message, null);
+        }
+
+        var version = _reader.ReadByte();
+        if (version != 2) {
+            throw new InvalidDataException($"Unsupported worker profiling payload version: {version}.");
+        }
+
+        var profilingRequestKind = (WorkerRequestKind) _reader.ReadByte();
+        var profilingBackend = (TranscriptionBackend) _reader.ReadInt32();
+        var pcmBytes = _reader.ReadInt32();
+        var profilingSampleRate = _reader.ReadInt32();
+        var profilingChannels = _reader.ReadByte();
+        var outputSampleCount = _reader.ReadInt32();
+        var readElapsedUs = _reader.ReadInt32();
+        var convertElapsedUs = _reader.ReadInt32();
+        var whisperElapsedUs = _reader.ReadInt32();
+        var textAssemblyElapsedUs = _reader.ReadInt32();
+        var responseElapsedUs = _reader.ReadInt32();
+        var totalElapsedUs = _reader.ReadInt32();
+
+        var profilingSample = new WorkerRequestProfilingSample(
+            DateTime.UtcNow,
+            profilingRequestKind,
+            profilingBackend,
+            pcmBytes,
+            profilingSampleRate,
+            profilingChannels,
+            outputSampleCount > 0 ? outputSampleCount : null,
+            0d,
+            totalElapsedUs / 1000d,
+            readElapsedUs / 1000d,
+            convertElapsedUs / 1000d,
+            whisperElapsedUs / 1000d,
+            textAssemblyElapsedUs / 1000d,
+            responseElapsedUs / 1000d
+        );
+
+        return new WorkerProfilingResponse(status, message, profilingSample);
     }
 
     private void HandleRuntimeFailure(string message, Exception? exception) {
