@@ -21,4 +21,20 @@ internal sealed class UiEditableTranscriptionSettings {
     public int WorkerRequestTimeoutMs { get; set; }
 
     public int SilenceFinalizeMs { get; set; }
+
+    public string WorkerExecutablePath { get; set; } = string.Empty;
+
+    public int MaxUtteranceMs { get; set; }
+
+    public int PartialMinAudioMs { get; set; }
+
+    public int PartialWindowMs { get; set; }
+
+    public int PartialEmitIntervalMs { get; set; }
+
+    public int MaxHistorySessions { get; set; }
+
+    public int MinSpeechFramesBeforeSession { get; set; }
+
+    public int MaxQueuedFrames { get; set; }
 }

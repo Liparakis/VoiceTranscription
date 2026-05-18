@@ -152,6 +152,14 @@ internal sealed class TranscriptionConfigStore {
             WorkerStartupTimeoutMs = _workerStartupTimeoutMs.Value,
             WorkerRequestTimeoutMs = _workerRequestTimeoutMs.Value,
             SilenceFinalizeMs = _silenceFinalizeMs.Value,
+            WorkerExecutablePath = _workerExecutablePath.Value,
+            MaxUtteranceMs = _maxUtteranceMs.Value,
+            PartialMinAudioMs = _partialMinAudioMs.Value,
+            PartialWindowMs = _partialWindowMs.Value,
+            PartialEmitIntervalMs = _partialEmitIntervalMs.Value,
+            MaxHistorySessions = _maxHistorySessions.Value,
+            MinSpeechFramesBeforeSession = _minSpeechFrames.Value,
+            MaxQueuedFrames = _maxQueuedFrames.Value,
         };
     }
 
@@ -165,6 +173,14 @@ internal sealed class TranscriptionConfigStore {
         _workerStartupTimeoutMs.Value = Clamp(settings.WorkerStartupTimeoutMs, 1000, 60000);
         _workerRequestTimeoutMs.Value = Clamp(settings.WorkerRequestTimeoutMs, 500, 60000);
         _silenceFinalizeMs.Value = Clamp(settings.SilenceFinalizeMs, 100, 5000);
+        _workerExecutablePath.Value = string.IsNullOrWhiteSpace(settings.WorkerExecutablePath) ? NativeWorkerExecutablePath : settings.WorkerExecutablePath.Trim();
+        _maxUtteranceMs.Value = Clamp(settings.MaxUtteranceMs, 1000, 120000);
+        _partialMinAudioMs.Value = Clamp(settings.PartialMinAudioMs, 100, 10000);
+        _partialWindowMs.Value = Clamp(settings.PartialWindowMs, 200, 30000);
+        _partialEmitIntervalMs.Value = Clamp(settings.PartialEmitIntervalMs, 100, 10000);
+        _maxHistorySessions.Value = Clamp(settings.MaxHistorySessions, 5, 500);
+        _minSpeechFrames.Value = Clamp(settings.MinSpeechFramesBeforeSession, 1, 100);
+        _maxQueuedFrames.Value = Clamp(settings.MaxQueuedFrames, 64, 32768);
         _configFile.Save();
     }
 
