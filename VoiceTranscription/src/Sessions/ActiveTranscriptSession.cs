@@ -95,6 +95,11 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     public int CurrentChunkAudioBytes => _audioBuffer.AsMemory().Length;
 
     /// <summary>
+    /// Gets the carried-over overlap byte count seeded into the current chunk for context.
+    /// </summary>
+    public int CurrentChunkOverlapAudioBytes { get; private set; }
+
+    /// <summary>
     /// Gets a value indicating whether a visible session-start event has already been published.
     /// </summary>
     public bool HasPublishedStart { get; private set; }
@@ -225,6 +230,23 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     }
 
     /// <summary>
+    /// Gets the approximate duration of fresh chunk audio, excluding any carried overlap context.
+    /// </summary>
+    public int GetFreshChunkAudioDurationMs() {
+        if (SampleRate <= 0 || Channels <= 0) {
+            return 0;
+        }
+
+        var freshBytes = Math.Max(0, CurrentChunkAudioBytes - CurrentChunkOverlapAudioBytes);
+        var bytesPerSecond = SampleRate * Channels * 2;
+        if (bytesPerSecond <= 0) {
+            return 0;
+        }
+
+        return (int) (freshBytes * 1000L / bytesPerSecond);
+    }
+
+    /// <summary>
     /// Gets the elapsed wall-clock duration of the current chunk.
     /// </summary>
     public int GetCurrentChunkElapsedMs() => (int) Math.Max(0d, (LastFrameAtUtc - CurrentChunkStartedAtUtc).TotalMilliseconds);
@@ -261,10 +283,11 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// <summary>
     /// Begins a new live chunk after one chunk final has been emitted.
     /// </summary>
-    public void BeginNextChunk(DateTime startedAtUtc) {
-        _audioBuffer.Clear();
+    public void BeginNextChunk(DateTime startedAtUtc, ReadOnlySpan<byte> overlapAudioBytes) {
+        _audioBuffer.ReplaceWith(overlapAudioBytes);
         CurrentChunkStartedAtUtc = startedAtUtc;
         CurrentChunkSpeechDurationMs = 0;
+        CurrentChunkOverlapAudioBytes = overlapAudioBytes.Length;
         LatestPartialText = string.Empty;
         LastPartialAttemptUtc = DateTime.MinValue;
         LastPartialLatency = TimeSpan.Zero;
@@ -335,7 +358,100 @@ internal sealed class ActiveTranscriptSession : IDisposable {
             return;
         }
 
-        FinalText = $"{FinalText} {normalizedText}";
+        FinalText = MergeChunkFinalText(FinalText, normalizedText);
+    }
+
+    private static string MergeChunkFinalText(string existingText, string incomingText) {
+        var existingTokens = existingText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var incomingTokens = incomingText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (existingTokens.Length == 0 || incomingTokens.Length == 0) {
+            return CollapseImmediateRepetition($"{existingText} {incomingText}".Trim());
+        }
+
+        var overlapTokenCount = FindOverlapTokenCount(existingTokens, incomingTokens);
+        if (overlapTokenCount <= 0) {
+            return CollapseImmediateRepetition($"{existingText} {incomingText}");
+        }
+
+        if (overlapTokenCount >= incomingTokens.Length) {
+            return existingText;
+        }
+
+        var appendedSuffix = string.Join(" ", incomingTokens, overlapTokenCount, incomingTokens.Length - overlapTokenCount);
+        return string.IsNullOrWhiteSpace(appendedSuffix)
+            ? existingText
+            : CollapseImmediateRepetition($"{existingText} {appendedSuffix}");
+    }
+
+    private static int FindOverlapTokenCount(string[] existingTokens, string[] incomingTokens) {
+        var maxOverlap = Math.Min(Math.Min(existingTokens.Length, incomingTokens.Length), 8);
+        for (var overlap = maxOverlap; overlap >= 1; overlap--) {
+            var matches = true;
+            for (var index = 0; index < overlap; index++) {
+                var existingToken = existingTokens[existingTokens.Length - overlap + index];
+                var incomingToken = incomingTokens[index];
+                if (!string.Equals(existingToken, incomingToken, StringComparison.OrdinalIgnoreCase)) {
+                    matches = false;
+                    break;
+                }
+            }
+
+            if (matches) {
+                return overlap;
+            }
+        }
+
+        return 0;
+    }
+
+    private static string CollapseImmediateRepetition(string text) {
+        var tokens = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length < 2) {
+            return text;
+        }
+
+        var collapsed = new List<string>(tokens.Length);
+        var index = 0;
+        while (index < tokens.Length) {
+            var repeatedPhraseLength = FindImmediateRepeatedPhraseLength(tokens, index);
+            if (repeatedPhraseLength > 0) {
+                for (var tokenIndex = 0; tokenIndex < repeatedPhraseLength; tokenIndex++) {
+                    collapsed.Add(tokens[index + tokenIndex]);
+                }
+
+                index += repeatedPhraseLength * 2;
+                continue;
+            }
+
+            collapsed.Add(tokens[index]);
+            index++;
+        }
+
+        return string.Join(" ", collapsed);
+    }
+
+    private static int FindImmediateRepeatedPhraseLength(string[] tokens, int startIndex) {
+        var remaining = tokens.Length - startIndex;
+        var maxPhraseLength = Math.Min(3, remaining / 2);
+        for (var phraseLength = maxPhraseLength; phraseLength >= 1; phraseLength--) {
+            var matches = true;
+            for (var offset = 0; offset < phraseLength; offset++) {
+                if (!string.Equals(
+                        tokens[startIndex + offset],
+                        tokens[startIndex + phraseLength + offset],
+                        StringComparison.OrdinalIgnoreCase
+                    )) {
+                    matches = false;
+                    break;
+                }
+            }
+
+            if (matches) {
+                return phraseLength;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>

@@ -85,6 +85,22 @@ internal sealed class PooledAudioBuffer : IDisposable {
         Length = 0;
     }
 
+    /// <summary>
+    /// Replaces the current buffer contents with the provided data.
+    /// </summary>
+    public void ReplaceWith(ReadOnlySpan<byte> data) {
+        if (_disposed) {
+            throw new ObjectDisposedException(nameof(PooledAudioBuffer));
+        }
+
+        if (data.Length > Capacity) {
+            throw new ArgumentOutOfRangeException(nameof(data), "The replacement data exceeds the buffer capacity.");
+        }
+
+        data.CopyTo(_buffer);
+        Length = data.Length;
+    }
+
     /// <inheritdoc />
     public void Dispose() {
         if (_disposed) {

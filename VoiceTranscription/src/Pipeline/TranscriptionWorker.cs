@@ -25,9 +25,9 @@ internal sealed class TranscriptionWorker : IDisposable {
 
     private enum UtteranceClass {
         Short,
-        Medium,
-        Long,
-        Yap,
+        Interactive,
+        Budgeted,
+        Streaming,
     }
 
     private readonly struct PartialClassPolicy {
@@ -61,15 +61,16 @@ internal sealed class TranscriptionWorker : IDisposable {
     private const double PartialLatencyMultiplier = 1.25d;
     private const int ShortSpeechThresholdMs = 1000;
     private const int MediumSpeechThresholdMs = 4000;
-    private const int YapSpeechThresholdMs = 8000;
-    private const int LongChunkTargetMs = 6000;
-    private const int YapChunkTargetMs = 4000;
+    private const int StreamingSpeechThresholdMs = 8000;
+    private const int BudgetedChunkTargetMs = 6000;
+    private const int StreamingChunkTargetMs = 4000;
+    private const int RolloverOverlapMs = 700;
     private const int MinShortPartialAudioMs = 500;
     private const int MediumCadencePromotionSkips = 24;
     private static readonly PartialClassPolicy ShortPolicy = new(MinShortPartialAudioMs, 1, TimeSpan.Zero);
-    private static readonly PartialClassPolicy MediumPolicy = new(0, 3, TimeSpan.FromMilliseconds(700));
-    private static readonly PartialClassPolicy LongPolicy = new(0, 4, TimeSpan.FromMilliseconds(900));
-    private static readonly PartialClassPolicy YapPolicy = new(0, 2, TimeSpan.FromMilliseconds(1000));
+    private static readonly PartialClassPolicy InteractivePolicy = new(0, 3, TimeSpan.FromMilliseconds(700));
+    private static readonly PartialClassPolicy BudgetedPolicy = new(0, 4, TimeSpan.FromMilliseconds(900));
+    private static readonly PartialClassPolicy StreamingPolicy = new(0, 2, TimeSpan.FromMilliseconds(1000));
 
     private readonly BlockingCollection<QueuedVoiceFrame> _queue;
     private readonly TranscriptionConfig _config;
@@ -217,7 +218,7 @@ internal sealed class TranscriptionWorker : IDisposable {
             return;
         }
 
-        if (utteranceClass != UtteranceClass.Yap && session.ExceededMaxDuration(_maxUtterance)) {
+        if (utteranceClass != UtteranceClass.Streaming && session.ExceededMaxDuration(_maxUtterance)) {
             await FinalizeSessionAsync(session, frame.ReceivedAtUtc, utteranceClass, FinalizeReason.MaxUtterance, cancellationToken)
                 .ConfigureAwait(false);
             session.Dispose();
@@ -258,15 +259,15 @@ internal sealed class TranscriptionWorker : IDisposable {
         if (speechDurationMs < ShortSpeechThresholdMs) {
             utteranceClass = UtteranceClass.Short;
         } else if (speechDurationMs < MediumSpeechThresholdMs) {
-            utteranceClass = UtteranceClass.Medium;
-        } else if (speechDurationMs < YapSpeechThresholdMs) {
-            utteranceClass = UtteranceClass.Long;
+            utteranceClass = UtteranceClass.Interactive;
+        } else if (speechDurationMs < StreamingSpeechThresholdMs) {
+            utteranceClass = UtteranceClass.Budgeted;
         } else {
-            utteranceClass = UtteranceClass.Yap;
+            utteranceClass = UtteranceClass.Streaming;
         }
 
-        if (utteranceClass == UtteranceClass.Medium && _partialDiagnostics.CadenceSkips >= MediumCadencePromotionSkips) {
-            utteranceClass = UtteranceClass.Long;
+        if (utteranceClass == UtteranceClass.Interactive && _partialDiagnostics.CadenceSkips >= MediumCadencePromotionSkips) {
+            utteranceClass = UtteranceClass.Budgeted;
         }
 
         return utteranceClass;
@@ -275,10 +276,10 @@ internal sealed class TranscriptionWorker : IDisposable {
     private static PartialClassPolicy GetPolicyFor(UtteranceClass utteranceClass) =>
         utteranceClass switch {
             UtteranceClass.Short => ShortPolicy,
-            UtteranceClass.Medium => MediumPolicy,
-            UtteranceClass.Long => LongPolicy,
-            UtteranceClass.Yap => YapPolicy,
-            _ => MediumPolicy,
+            UtteranceClass.Interactive => InteractivePolicy,
+            UtteranceClass.Budgeted => BudgetedPolicy,
+            UtteranceClass.Streaming => StreamingPolicy,
+            _ => InteractivePolicy,
         };
 
     private async Task MaybeProcessPartialAsync(
@@ -317,7 +318,8 @@ internal sealed class TranscriptionWorker : IDisposable {
 
         var partialMinAudioMs = policy.PartialMinAudioMs > 0 ? policy.PartialMinAudioMs : _config.PartialMinAudioMs;
         var bufferedAudioDurationMs = session.GetBufferedAudioDurationMs();
-        if (bufferedAudioDurationMs < partialMinAudioMs) {
+        var freshChunkAudioDurationMs = session.GetFreshChunkAudioDurationMs();
+        if (freshChunkAudioDurationMs < partialMinAudioMs) {
             _partialDiagnostics.MinAudioSkips++;
             return;
         }
@@ -348,8 +350,9 @@ internal sealed class TranscriptionWorker : IDisposable {
             $"[Scheduling] partial send session={session.SessionId} stream={session.LogicalStreamId} " +
             $"chunk={session.CurrentChunkIndex} class={utteranceClass} " +
             $"attempt={_partialDiagnostics.PartialAttempts} sent={_partialDiagnostics.PartialSent} " +
-            $"bufferedMs={bufferedAudioDurationMs} windowMs={partialWindowDurationMs} " +
-            $"chunkPcmBytes={session.CurrentChunkAudioBytes} " +
+            $"bufferedMs={bufferedAudioDurationMs} freshBufferedMs={freshChunkAudioDurationMs} " +
+            $"windowMs={partialWindowDurationMs} chunkPcmBytes={session.CurrentChunkAudioBytes} " +
+            $"overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} " +
             $"cooldownMs={adaptiveInterval.TotalMilliseconds:F0} pcmBytes={partialAudio.Length}"
         );
 
@@ -423,6 +426,25 @@ internal sealed class TranscriptionWorker : IDisposable {
         return (int) (audioLengthBytes * 1000L / bytesPerSecond);
     }
 
+    private ReadOnlyMemory<byte> GetRolloverOverlapBytes(ActiveTranscriptSession session) {
+        if (session.SampleRate <= 0 || session.Channels <= 0 || RolloverOverlapMs <= 0) {
+            return ReadOnlyMemory<byte>.Empty;
+        }
+
+        var bytesPerSecond = session.SampleRate * session.Channels * 2;
+        if (bytesPerSecond <= 0) {
+            return ReadOnlyMemory<byte>.Empty;
+        }
+
+        var overlapBytes = bytesPerSecond * RolloverOverlapMs / 1000;
+        overlapBytes -= overlapBytes % Math.Max(2 * session.Channels, 2);
+        if (overlapBytes <= 0) {
+            return ReadOnlyMemory<byte>.Empty;
+        }
+
+        return session.GetTrailingAudio(overlapBytes);
+    }
+
     private static bool ShouldSkipLikelyStalePartial(ActiveTranscriptSession session, int partialWindowDurationMs) {
         if (!session.HasObservedPartialLatency || partialWindowDurationMs <= 0) {
             return false;
@@ -437,7 +459,7 @@ internal sealed class TranscriptionWorker : IDisposable {
         }
 
         _activeUtteranceClass = utteranceClass;
-        if (utteranceClass == UtteranceClass.Yap) {
+        if (utteranceClass == UtteranceClass.Streaming) {
             _enteredYapMode = true;
         }
 
@@ -445,7 +467,8 @@ internal sealed class TranscriptionWorker : IDisposable {
             $"[Scheduling] class change session={session.SessionId} stream={session.LogicalStreamId} " +
             $"chunk={session.CurrentChunkIndex} class={utteranceClass} speechMs={session.SpeechDurationMs} " +
             $"chunkSpeechMs={session.CurrentChunkSpeechDurationMs} bufferedMs={session.GetBufferedAudioDurationMs()} " +
-            $"chunkPcmBytes={session.CurrentChunkAudioBytes} streamPcmBytes={session.StreamAudioBytes}"
+            $"chunkPcmBytes={session.CurrentChunkAudioBytes} overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} " +
+            $"streamPcmBytes={session.StreamAudioBytes}"
         );
     }
 
@@ -459,8 +482,8 @@ internal sealed class TranscriptionWorker : IDisposable {
         }
 
         return utteranceClass switch {
-            UtteranceClass.Long => session.CurrentChunkSpeechDurationMs >= LongChunkTargetMs,
-            UtteranceClass.Yap => session.CurrentChunkSpeechDurationMs >= YapChunkTargetMs,
+            UtteranceClass.Budgeted => session.CurrentChunkSpeechDurationMs >= BudgetedChunkTargetMs,
+            UtteranceClass.Streaming => session.CurrentChunkSpeechDurationMs >= StreamingChunkTargetMs,
             _ => false,
         };
     }
@@ -474,12 +497,13 @@ internal sealed class TranscriptionWorker : IDisposable {
         var chunkIndex = session.CurrentChunkIndex;
         var chunkDurationMs = session.GetBufferedAudioDurationMs();
         var chunkAudioBytes = session.CurrentChunkAudioBytes;
-        var rolloverReason = utteranceClass == UtteranceClass.Yap ? "yapBudget" : "longBudget";
+        var overlapBytes = GetRolloverOverlapBytes(session);
+        var rolloverReason = utteranceClass == UtteranceClass.Streaming ? "streamingBudget" : "budgetedBudget";
         _logger.LogInfo(
             $"[Scheduling] rollover start session={session.SessionId} stream={session.LogicalStreamId} " +
             $"chunk={chunkIndex} chunkDurationMs={chunkDurationMs} chunkSpeechMs={session.CurrentChunkSpeechDurationMs} " +
             $"chunkPcmBytes={chunkAudioBytes} streamPcmBytes={session.StreamAudioBytes} " +
-            $"class={utteranceClass} reason={rolloverReason}"
+            $"class={utteranceClass} reason={rolloverReason} overlapPcmBytes={overlapBytes.Length}"
         );
 
         var chunkStopwatch = Stopwatch.StartNew();
@@ -517,7 +541,7 @@ internal sealed class TranscriptionWorker : IDisposable {
             $"published={(finalEvent != null).ToString().ToLowerInvariant()}"
         );
 
-        session.BeginNextChunk(completedAtUtc);
+        session.BeginNextChunk(completedAtUtc, overlapBytes.Span);
         _currentChunkPartialSent = 0;
         _service.UpdateActiveSessionSnapshot(
             session.CreateSnapshot(isActive: true, wasDiscarded: false, endedAtUtc: null)
@@ -613,7 +637,7 @@ internal sealed class TranscriptionWorker : IDisposable {
         UtteranceClass utteranceClass,
         FinalizeReason finalizeReason
     ) {
-        if (_partialDiagnostics.PartialAttempts != 0 || utteranceClass == UtteranceClass.Yap) {
+        if (_partialDiagnostics.PartialAttempts != 0 || utteranceClass == UtteranceClass.Streaming) {
             return;
         }
 
@@ -625,8 +649,9 @@ internal sealed class TranscriptionWorker : IDisposable {
             $"enablePartialResults={_config.EnablePartialResults.ToString().ToLowerInvariant()} " +
             $"hasPublishedStart={session.HasPublishedStart.ToString().ToLowerInvariant()} " +
             $"speechFrames={session.SpeechFrameCount} " +
-            $"bufferedMs={session.GetBufferedAudioDurationMs()} " +
-            $"chunkPcmBytes={session.CurrentChunkAudioBytes} streamPcmBytes={session.StreamAudioBytes} " +
+            $"bufferedMs={session.GetBufferedAudioDurationMs()} freshBufferedMs={session.GetFreshChunkAudioDurationMs()} " +
+            $"chunkPcmBytes={session.CurrentChunkAudioBytes} overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} " +
+            $"streamPcmBytes={session.StreamAudioBytes} " +
             $"partialMinAudioMs={partialMinAudioMs} " +
             $"partialEmitIntervalMs={_config.PartialEmitIntervalMs} " +
             $"silenceFinalizeMs={_config.SilenceFinalizeMs} " +
@@ -643,7 +668,7 @@ internal sealed class TranscriptionWorker : IDisposable {
         var chunkAudioValues = _chunkFinalAudioBytes.Count == 0
             ? "[]"
             : "[" + string.Join(",", _chunkFinalAudioBytes) + "]";
-        var summaryLabel = _enteredYapMode ? "yap summary" : "stream summary";
+        var summaryLabel = _enteredYapMode ? "streaming summary" : "stream summary";
 
         _logger.LogInfo(
             $"[Scheduling] {summaryLabel} session={session.SessionId} stream={session.LogicalStreamId} " +
@@ -652,7 +677,7 @@ internal sealed class TranscriptionWorker : IDisposable {
             $"partialSent={_partialDiagnostics.PartialSent} partialPublished={_partialDiagnostics.PartialPublished} " +
             $"chunkFinalElapsedMs={latencyValues} chunkFinalPcmBytes={chunkAudioValues} " +
             $"totalSpeechMs={session.SpeechDurationMs} totalElapsedMs={session.GetStreamElapsedMs()} " +
-            $"streamPcmBytes={session.StreamAudioBytes}"
+            $"streamPcmBytes={session.StreamAudioBytes} overlapMs={RolloverOverlapMs}"
         );
     }
 }
