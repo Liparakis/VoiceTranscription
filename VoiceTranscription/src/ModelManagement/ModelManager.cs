@@ -72,14 +72,6 @@ internal sealed class ModelManager {
     }
 
     /// <summary>
-    /// Gets one approximate total disk usage for known local models.
-    /// </summary>
-    public long GetLocalModelDiskUsageBytes() {
-        return GetKnownModels(activeModelPath: null).Where(model => model.IsAvailableLocally)
-                                                    .Sum(model => new FileInfo(model.FullPath).Length);
-    }
-
-    /// <summary>
     /// Deletes known local models other than the current active model.
     /// </summary>
     public int DeleteUnusedModels(string? activeModelPath) {

@@ -59,6 +59,7 @@ internal sealed class TranscriptionConfigStore {
             _workerExecutablePath.Value = NativeWorkerExecutablePath;
             _configFile.Save();
         }
+
         _backend = configFile.Bind(
             "Worker", "Backend", TranscriptionBackend.Cpu,
             "Preferred worker backend. Auto prefers Vulkan and falls back to CPU."

@@ -11,7 +11,6 @@ namespace VoiceTranscription.Sessions;
 internal sealed class ActiveTranscriptSession : IDisposable {
     private readonly List<TranscriptSegment> _segments = [];
     private readonly PooledAudioBuffer _audioBuffer;
-    private readonly int _maxAudioBytes;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ActiveTranscriptSession"/> class.
@@ -29,8 +28,6 @@ internal sealed class ActiveTranscriptSession : IDisposable {
         StartedAtUtc = startedAtUtc;
         LastFrameAtUtc = startedAtUtc;
         LastSpeechAtUtc = startedAtUtc;
-        CurrentChunkStartedAtUtc = startedAtUtc;
-        _maxAudioBytes = maxAudioBytes;
         _audioBuffer = new PooledAudioBuffer(maxAudioBytes);
     }
 
@@ -63,11 +60,6 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// Gets the most recent speech frame timestamp.
     /// </summary>
     private DateTime LastSpeechAtUtc { get; set; }
-
-    /// <summary>
-    /// Gets the current chunk start timestamp.
-    /// </summary>
-    private DateTime CurrentChunkStartedAtUtc { get; set; }
 
     /// <summary>
     /// Gets the number of speech frames seen in this session.
@@ -247,11 +239,6 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     }
 
     /// <summary>
-    /// Gets the elapsed wall-clock duration of the current chunk.
-    /// </summary>
-    public int GetCurrentChunkElapsedMs() => (int) Math.Max(0d, (LastFrameAtUtc - CurrentChunkStartedAtUtc).TotalMilliseconds);
-
-    /// <summary>
     /// Gets the elapsed wall-clock duration of the logical stream.
     /// </summary>
     public int GetStreamElapsedMs() => (int) Math.Max(0d, (LastFrameAtUtc - StartedAtUtc).TotalMilliseconds);
@@ -285,7 +272,6 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// </summary>
     public void BeginNextChunk(DateTime startedAtUtc, ReadOnlySpan<byte> overlapAudioBytes) {
         _audioBuffer.ReplaceWith(overlapAudioBytes);
-        CurrentChunkStartedAtUtc = startedAtUtc;
         CurrentChunkSpeechDurationMs = 0;
         CurrentChunkOverlapAudioBytes = overlapAudioBytes.Length;
         LatestPartialText = string.Empty;
@@ -377,7 +363,9 @@ internal sealed class ActiveTranscriptSession : IDisposable {
             return existingText;
         }
 
-        var appendedSuffix = string.Join(" ", incomingTokens, overlapTokenCount, incomingTokens.Length - overlapTokenCount);
+        var appendedSuffix = string.Join(
+            " ", incomingTokens, overlapTokenCount, incomingTokens.Length - overlapTokenCount
+        );
         return string.IsNullOrWhiteSpace(appendedSuffix)
             ? existingText
             : CollapseImmediateRepetition($"{existingText} {appendedSuffix}");
@@ -390,10 +378,12 @@ internal sealed class ActiveTranscriptSession : IDisposable {
             for (var index = 0; index < overlap; index++) {
                 var existingToken = existingTokens[existingTokens.Length - overlap + index];
                 var incomingToken = incomingTokens[index];
-                if (!string.Equals(existingToken, incomingToken, StringComparison.OrdinalIgnoreCase)) {
-                    matches = false;
-                    break;
+                if (string.Equals(existingToken, incomingToken, StringComparison.OrdinalIgnoreCase)) {
+                    continue;
                 }
+
+                matches = false;
+                break;
             }
 
             if (matches) {
@@ -436,14 +426,16 @@ internal sealed class ActiveTranscriptSession : IDisposable {
         for (var phraseLength = maxPhraseLength; phraseLength >= 1; phraseLength--) {
             var matches = true;
             for (var offset = 0; offset < phraseLength; offset++) {
-                if (!string.Equals(
+                if (string.Equals(
                         tokens[startIndex + offset],
                         tokens[startIndex + phraseLength + offset],
                         StringComparison.OrdinalIgnoreCase
                     )) {
-                    matches = false;
-                    break;
+                    continue;
                 }
+
+                matches = false;
+                break;
             }
 
             if (matches) {

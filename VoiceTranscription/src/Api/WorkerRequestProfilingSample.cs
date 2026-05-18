@@ -44,19 +44,19 @@ public sealed class WorkerRequestProfilingSample {
         IsSteadyState = isSteadyState;
     }
 
-    public DateTime OccurredAtUtc { get; }
+    private DateTime OccurredAtUtc { get; }
 
     public WorkerRequestKind RequestKind { get; }
 
-    public TranscriptionBackend Backend { get; }
+    private TranscriptionBackend Backend { get; }
 
     public int PcmBytes { get; }
 
-    public int SampleRate { get; }
+    private int SampleRate { get; }
 
-    public byte Channels { get; }
+    private byte Channels { get; }
 
-    public int? OutputSampleCount { get; }
+    private int? OutputSampleCount { get; }
 
     public double RoundTripElapsedMs { get; }
 

@@ -9,9 +9,4 @@ namespace VoiceTranscription.Configuration;
 /// </summary>
 internal static class TranscriptionConfigFactory {
     public static TranscriptionConfigStore CreateStore(ConfigFile configFile) => new(configFile);
-
-    /// <summary>
-    /// Creates a configuration snapshot for the plugin.
-    /// </summary>
-    public static TranscriptionConfig Create(ConfigFile configFile) => CreateStore(configFile).CreateSnapshot();
 }

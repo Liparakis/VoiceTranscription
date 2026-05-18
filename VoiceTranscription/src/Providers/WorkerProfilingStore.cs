@@ -36,9 +36,10 @@ internal sealed class WorkerProfilingStore {
 
         Array.Reverse(samples);
         var steadyStateSamples = samples
-            .Where(sample => sample.IsSteadyState && sample.RequestKind != WorkerRequestKind.Ping)
-            .ToArray();
-        var excludedWarmupSampleCount = samples.Count(sample => !sample.IsSteadyState && sample.RequestKind != WorkerRequestKind.Ping);
+                                 .Where(sample => sample.IsSteadyState && sample.RequestKind != WorkerRequestKind.Ping)
+                                 .ToArray();
+        var excludedWarmupSampleCount =
+            samples.Count(sample => !sample.IsSteadyState && sample.RequestKind != WorkerRequestKind.Ping);
         var requestKindRows = BuildRequestKindRows(steadyStateSamples);
         var payloadBucketRows = BuildPayloadBucketRows(steadyStateSamples);
         var stageBreakdown = BuildStageBreakdown(steadyStateSamples);
@@ -55,32 +56,26 @@ internal sealed class WorkerProfilingStore {
 
     private static IReadOnlyList<WorkerProfilingAggregateRow> BuildRequestKindRows(
         IReadOnlyCollection<WorkerRequestProfilingSample> samples
-    ) {
-        var rows = new List<WorkerProfilingAggregateRow>();
-        foreach (var requestKind in new[] { WorkerRequestKind.Partial, WorkerRequestKind.Final }) {
-            var grouped = samples.Where(sample => sample.RequestKind == requestKind).ToArray();
-            if (grouped.Length == 0) {
-                continue;
-            }
+    ) => (from requestKind in new[] { WorkerRequestKind.Partial, WorkerRequestKind.Final }
+        let grouped = samples.Where(sample => sample.RequestKind == requestKind).ToArray()
+        where grouped.Length != 0
+        select BuildAggregateRow(requestKind.ToString(), grouped)).ToList();
 
-            rows.Add(BuildAggregateRow(requestKind.ToString(), grouped));
-        }
-
-        return rows;
-    }
 
     private static IReadOnlyList<WorkerProfilingAggregateRow> BuildPayloadBucketRows(
         IReadOnlyCollection<WorkerRequestProfilingSample> samples
     ) {
         return samples
-            .Where(sample => sample.RequestKind != WorkerRequestKind.Ping)
-            .GroupBy(sample => ClassifyPayloadBucket(sample.PcmBytes))
-            .OrderBy(group => GetPayloadBucketOrder(group.Key))
-            .Select(group => BuildAggregateRow(group.Key, group.ToArray()))
-            .ToArray();
+               .Where(sample => sample.RequestKind != WorkerRequestKind.Ping)
+               .GroupBy(sample => ClassifyPayloadBucket(sample.PcmBytes))
+               .OrderBy(group => GetPayloadBucketOrder(group.Key))
+               .Select(group => BuildAggregateRow(group.Key, group.ToArray()))
+               .ToArray();
     }
 
-    private static WorkerProfilingStageBreakdown BuildStageBreakdown(IReadOnlyCollection<WorkerRequestProfilingSample> samples) {
+    private static WorkerProfilingStageBreakdown BuildStageBreakdown(
+        IReadOnlyCollection<WorkerRequestProfilingSample> samples
+    ) {
         if (samples.Count == 0) {
             return new WorkerProfilingStageBreakdown(0d, 0d, 0d, 0d, 0d, 0d, 0d);
         }

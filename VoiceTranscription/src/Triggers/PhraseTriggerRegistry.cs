@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using VoiceTranscription.Api;
@@ -126,32 +127,20 @@ internal sealed class PhraseTriggerRegistry {
 
         public string? TryMatch(string text) {
             if (Definition.MatchMode == PhraseMatchMode.Regex) {
-                if (_regexes == null) {
-                    return null;
-                }
-
-                foreach (var regex in _regexes) {
-                    var match = regex.Match(text);
-                    if (match.Success) {
-                        return match.Value;
-                    }
-                }
-
-                return null;
+                return _regexes == null
+                    ? null
+                    : (from regex in _regexes
+                        select regex.Match(text)
+                        into match
+                        where match.Success
+                        select match.Value).FirstOrDefault();
             }
 
             var candidate = Definition.CaseSensitive ? text : TextNormalizer.ToComparisonText(text);
-            foreach (var phrase in _phrases) {
-                if (Definition.MatchMode == PhraseMatchMode.Exact && candidate == phrase) {
-                    return phrase;
-                }
-
-                if (Definition.MatchMode == PhraseMatchMode.Contains && candidate.Contains(phrase)) {
-                    return phrase;
-                }
-            }
-
-            return null;
+            return _phrases.FirstOrDefault(phrase =>
+                Definition.MatchMode == PhraseMatchMode.Exact && candidate == phrase ||
+                Definition.MatchMode == PhraseMatchMode.Contains && candidate.Contains(phrase)
+            );
         }
 
         private static string[] NormalizePhrases(PhraseTriggerDefinition definition) {

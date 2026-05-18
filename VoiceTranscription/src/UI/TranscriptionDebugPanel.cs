@@ -141,10 +141,12 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                 _lastDownloadMessage = downloadSnapshot.Message;
             }
 
-            if (Time.unscaledTime >= _nextPerformanceSampleAtUnscaledTime) {
-                _nextPerformanceSampleAtUnscaledTime = Time.unscaledTime + PerformanceSampleIntervalSeconds;
-                SamplePerformanceMetrics(_controlSurface.GetWorkerStatus());
+            if (!(Time.unscaledTime >= _nextPerformanceSampleAtUnscaledTime)) {
+                return;
             }
+
+            _nextPerformanceSampleAtUnscaledTime = Time.unscaledTime + PerformanceSampleIntervalSeconds;
+            SamplePerformanceMetrics(_controlSurface.GetWorkerStatus());
         }
 
         private void OnGUI() {
@@ -252,6 +254,8 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                 case PanelTab.Profiling:
                     DrawProfilingTab(status);
                     break;
+                default:
+                    throw new ArgumentOutOfRangeException();
             }
 
             GUILayout.EndVertical();
@@ -518,11 +522,13 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             for (var index = 0; index < _backendChoices.Count; index++) {
                 var backend = _backendChoices[index];
                 var style = index == _selectedBackendIndex ? _selectedButtonStyle : _buttonStyle;
-                if (GUILayout.Button(backend.ToString(), style, GUILayout.Width(76f), GUILayout.Height(28f))) {
-                    _selectedBackendIndex = index;
-                    if (status.ActualBackend != backend || status.RequestedBackend != backend) {
-                        ApplySelection();
-                    }
+                if (!GUILayout.Button(backend.ToString(), style, GUILayout.Width(76f), GUILayout.Height(28f))) {
+                    continue;
+                }
+
+                _selectedBackendIndex = index;
+                if (status.ActualBackend != backend || status.RequestedBackend != backend) {
+                    ApplySelection();
                 }
             }
 
@@ -694,7 +700,9 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                     DrawKeyValue("Captured Samples", snapshot.TotalSampleCount.ToString());
                     DrawKeyValue("Steady-State Samples", snapshot.SteadyStateSampleCount.ToString());
                     DrawKeyValue("Excluded Warmup", snapshot.ExcludedWarmupSampleCount.ToString());
-                    DrawKeyValue("Latest Latency", FormatLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs));
+                    DrawKeyValue(
+                        "Latest Latency", FormatLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs)
+                    );
                 }
             );
             DrawProfilingAggregateGroup("By Request Kind", snapshot.RequestKindRows);

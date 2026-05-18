@@ -3,7 +3,6 @@ using System.Buffers;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -69,8 +68,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
 
     /// <inheritdoc />
     public bool CanTranscribe =>
-        _status.State == WorkerLifecycleState.Running ||
-        _status.State == WorkerLifecycleState.Degraded;
+        _status.State is WorkerLifecycleState.Running or WorkerLifecycleState.Degraded;
 
     /// <inheritdoc />
     public string? UnavailableReason => _status.LastError;
@@ -458,22 +456,22 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
         }
     }
 
-    private void LogRequestResult(
-        WorkerRequestKind requestKind,
-        int pcmBytes,
-        int sampleRate,
-        byte channels,
-        WorkerResponseStatus status,
-        TimeSpan elapsed,
-        string? text
-    ) {
-        _logger.LogDebug(
-            $"[WorkerRequest] kind={requestKind} status={status} " +
-            $"pcmBytes={pcmBytes} sampleRate={sampleRate} channels={channels} " +
-            $"elapsedMs={elapsed.TotalMilliseconds:F0} textBytes={text?.Length ?? 0} " +
-            $"empty={(string.IsNullOrWhiteSpace(text) ? "true" : "false")}"
-        );
-    }
+    //private void LogRequestResult(
+    //    WorkerRequestKind requestKind,
+    //    int pcmBytes,
+    //    int sampleRate,
+    //    byte channels,
+    //    WorkerResponseStatus status,
+    //    TimeSpan elapsed,
+    //    string? text
+    //) {
+    //    _logger.LogDebug(
+    //        $"[WorkerRequest] kind={requestKind} status={status} " +
+    //        $"pcmBytes={pcmBytes} sampleRate={sampleRate} channels={channels} " +
+    //        $"elapsedMs={elapsed.TotalMilliseconds:F0} textBytes={text?.Length ?? 0} " +
+    //        $"empty={(string.IsNullOrWhiteSpace(text) ? "true" : "false")}"
+    //    );
+    //}
 
     private void PublishFailure(string message, string? lastWarning) {
         PublishStatus(
@@ -551,17 +549,14 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
         TranscriptionBackend actualBackend,
         bool fallbackToCpu
     ) {
-        if (requestedBackend == TranscriptionBackend.Vulkan && actualBackend == TranscriptionBackend.Cpu) {
-            return fallbackToCpu
+        return requestedBackend switch {
+            TranscriptionBackend.Vulkan when actualBackend == TranscriptionBackend.Cpu => fallbackToCpu
                 ? "The preferred Vulkan backend was unavailable and the worker fell back to CPU."
-                : "The worker did not start with the preferred Vulkan backend.";
-        }
-
-        if (requestedBackend == TranscriptionBackend.Auto && actualBackend == TranscriptionBackend.Cpu) {
-            return "Auto backend selected CPU because Vulkan was unavailable.";
-        }
-
-        return null;
+                : "The worker did not start with the preferred Vulkan backend.",
+            TranscriptionBackend.Auto when actualBackend == TranscriptionBackend.Cpu =>
+                "Auto backend selected CPU because Vulkan was unavailable.",
+            _ => null
+        };
     }
 
     private static string? BuildBackendFailure(

@@ -43,9 +43,6 @@ internal sealed class TranscriptionControlSurface : ITranscriptionControlSurface
     public ModelDownloadSnapshot GetModelDownloadSnapshot() => _modelManager.GetDownloadSnapshot();
 
     /// <inheritdoc />
-    public long GetKnownModelDiskUsageBytes() => _modelManager.GetLocalModelDiskUsageBytes();
-
-    /// <inheritdoc />
     public void StartWorker() => _provider.Start();
 
     /// <inheritdoc />

@@ -65,11 +65,7 @@ internal sealed class WorkerProcessHost : IDisposable {
     /// </summary>
     public string GetDiagnosticSummary() {
         var builder = new StringBuilder();
-        if (_process.HasExited) {
-            builder.Append($"Worker exited with code {_process.ExitCode}.");
-        } else {
-            builder.Append("Worker is running.");
-        }
+        builder.Append(_process.HasExited ? $"Worker exited with code {_process.ExitCode}." : "Worker is running.");
 
         var stdout = ReadAndTrim(_stdout);
         if (!string.IsNullOrEmpty(stdout)) {
@@ -78,10 +74,12 @@ internal sealed class WorkerProcessHost : IDisposable {
         }
 
         var stderr = ReadAndTrim(_stderr);
-        if (!string.IsNullOrEmpty(stderr)) {
-            builder.Append(" stderr: ");
-            builder.Append(stderr);
+        if (string.IsNullOrEmpty(stderr)) {
+            return builder.ToString();
         }
+
+        builder.Append(" stderr: ");
+        builder.Append(stderr);
 
         return builder.ToString();
     }
@@ -94,10 +92,12 @@ internal sealed class WorkerProcessHost : IDisposable {
     /// <inheritdoc />
     public void Dispose() {
         try {
-            if (!_process.HasExited) {
-                _process.Kill();
-                _process.WaitForExit(2000);
+            if (_process.HasExited) {
+                return;
             }
+
+            _process.Kill();
+            _process.WaitForExit(2000);
         } catch {
             // The plugin must not fail shutdown because the child process is already gone or inaccessible.
         } finally {

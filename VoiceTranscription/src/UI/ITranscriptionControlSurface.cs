@@ -30,11 +30,6 @@ internal interface ITranscriptionControlSurface {
     ModelDownloadSnapshot GetModelDownloadSnapshot();
 
     /// <summary>
-    /// Gets one approximate disk usage total for known local models.
-    /// </summary>
-    long GetKnownModelDiskUsageBytes();
-
-    /// <summary>
     /// Starts the transcription worker if it is not already running.
     /// </summary>
     void StartWorker();
