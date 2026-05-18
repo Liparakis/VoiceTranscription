@@ -90,7 +90,7 @@ internal sealed class TranscriptionConfigStore {
             "Segmentation", "MaxUtteranceMs", 15000, "Maximum utterance duration before forced finalization."
         );
         _partialMinAudioMs = configFile.Bind(
-            "Segmentation", "PartialMinAudioMs", 700,
+            "Segmentation", "PartialMinAudioMs", 500,
             "Minimum buffered speech duration before attempting a partial transcript."
         );
         _partialWindowMs = configFile.Bind(

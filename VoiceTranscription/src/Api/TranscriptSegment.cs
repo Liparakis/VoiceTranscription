@@ -9,8 +9,9 @@ public sealed class TranscriptSegment {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSegment"/> class.
     /// </summary>
-    public TranscriptSegment(int sequence, string text, bool isFinal, DateTime createdAtUtc) {
+    public TranscriptSegment(int sequence, int chunkIndex, string text, bool isFinal, DateTime createdAtUtc) {
         Sequence = sequence;
+        ChunkIndex = chunkIndex;
         Text = text;
         IsFinal = isFinal;
         CreatedAtUtc = createdAtUtc;
@@ -20,6 +21,11 @@ public sealed class TranscriptSegment {
     /// Gets the per-session segment sequence number.
     /// </summary>
     public int Sequence { get; }
+
+    /// <summary>
+    /// Gets the logical chunk index that produced this segment.
+    /// </summary>
+    public int ChunkIndex { get; }
 
     /// <summary>
     /// Gets the segment text.

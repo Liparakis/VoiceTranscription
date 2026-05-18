@@ -12,6 +12,7 @@ public sealed class TranscriptSessionSnapshot {
     /// </summary>
     public TranscriptSessionSnapshot(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         DateTime startedAtUtc,
         DateTime? endedAtUtc,
         bool isActive,
@@ -20,9 +21,12 @@ public sealed class TranscriptSessionSnapshot {
         string language,
         string finalText,
         string latestPartialText,
+        int currentChunkIndex,
+        int finalizedChunkCount,
         IReadOnlyList<TranscriptSegment> segments
     ) {
         SessionId = sessionId;
+        LogicalStreamId = logicalStreamId;
         StartedAtUtc = startedAtUtc;
         EndedAtUtc = endedAtUtc;
         IsActive = isActive;
@@ -31,6 +35,8 @@ public sealed class TranscriptSessionSnapshot {
         Language = language;
         FinalText = finalText;
         LatestPartialText = latestPartialText;
+        CurrentChunkIndex = currentChunkIndex;
+        FinalizedChunkCount = finalizedChunkCount;
         Segments = segments;
     }
 
@@ -38,6 +44,11 @@ public sealed class TranscriptSessionSnapshot {
     /// Gets the session identifier.
     /// </summary>
     public TranscriptSessionId SessionId { get; }
+
+    /// <summary>
+    /// Gets the stable logical stream identifier that survives chunk rollover.
+    /// </summary>
+    public LogicalStreamId LogicalStreamId { get; }
 
     /// <summary>
     /// Gets the UTC session start timestamp.
@@ -78,6 +89,16 @@ public sealed class TranscriptSessionSnapshot {
     /// Gets the most recent partial transcript text.
     /// </summary>
     public string LatestPartialText { get; }
+
+    /// <summary>
+    /// Gets the current live chunk index.
+    /// </summary>
+    public int CurrentChunkIndex { get; }
+
+    /// <summary>
+    /// Gets the number of finalized chunks already emitted for this stream.
+    /// </summary>
+    public int FinalizedChunkCount { get; }
 
     /// <summary>
     /// Gets the immutable transcript segments for the session.

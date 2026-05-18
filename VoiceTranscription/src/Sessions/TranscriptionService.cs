@@ -87,7 +87,13 @@ internal sealed class TranscriptionService : ITranscriptionService {
     public void PublishPartial(TranscriptPartialEvent eventArgs, TranscriptSessionSnapshot snapshot) {
         Volatile.Write(ref _activeSession, snapshot);
         Dispatch(observer => observer.OnPartialResult(eventArgs));
-        PublishPhraseMatches(eventArgs.SessionId, eventArgs.Text, isFinal: false, eventArgs.ReceivedAtUtc);
+        PublishPhraseMatches(
+            eventArgs.SessionId,
+            eventArgs.LogicalStreamId,
+            eventArgs.Text,
+            isFinal: false,
+            eventArgs.ReceivedAtUtc
+        );
     }
 
     /// <summary>
@@ -96,7 +102,13 @@ internal sealed class TranscriptionService : ITranscriptionService {
     public void PublishFinal(TranscriptFinalEvent eventArgs, TranscriptSessionSnapshot snapshot) {
         Volatile.Write(ref _activeSession, snapshot);
         Dispatch(observer => observer.OnFinalResult(eventArgs));
-        PublishPhraseMatches(eventArgs.SessionId, eventArgs.Text, isFinal: true, eventArgs.ReceivedAtUtc);
+        PublishPhraseMatches(
+            eventArgs.SessionId,
+            eventArgs.LogicalStreamId,
+            eventArgs.Text,
+            isFinal: true,
+            eventArgs.ReceivedAtUtc
+        );
     }
 
     /// <summary>
@@ -130,6 +142,13 @@ internal sealed class TranscriptionService : ITranscriptionService {
         Dispatch(observer => observer.OnWorkerStatusChanged(eventArgs));
     }
 
+    /// <summary>
+    /// Updates the active snapshot without emitting observer events.
+    /// </summary>
+    public void UpdateActiveSessionSnapshot(TranscriptSessionSnapshot snapshot) {
+        Volatile.Write(ref _activeSession, snapshot);
+    }
+
     private void Unsubscribe(ITranscriptionObserver observer) {
         while (true) {
             var current = Volatile.Read(ref _observers);
@@ -155,11 +174,12 @@ internal sealed class TranscriptionService : ITranscriptionService {
 
     private void PublishPhraseMatches(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         string text,
         bool isFinal,
         DateTime occurredAtUtc
     ) {
-        var matches = _phraseTriggers.Evaluate(sessionId, text, isFinal, occurredAtUtc);
+        var matches = _phraseTriggers.Evaluate(sessionId, logicalStreamId, text, isFinal, occurredAtUtc);
         foreach (var match in matches) {
             var match1 = match;
             Dispatch(observer => observer.OnPhraseMatched(match1));

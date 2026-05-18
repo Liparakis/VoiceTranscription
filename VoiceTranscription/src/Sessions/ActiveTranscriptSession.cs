@@ -11,21 +11,26 @@ namespace VoiceTranscription.Sessions;
 internal sealed class ActiveTranscriptSession : IDisposable {
     private readonly List<TranscriptSegment> _segments = [];
     private readonly PooledAudioBuffer _audioBuffer;
+    private readonly int _maxAudioBytes;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ActiveTranscriptSession"/> class.
     /// </summary>
     public ActiveTranscriptSession(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         string language,
         DateTime startedAtUtc,
         int maxAudioBytes
     ) {
         SessionId = sessionId;
+        LogicalStreamId = logicalStreamId;
         Language = language;
         StartedAtUtc = startedAtUtc;
         LastFrameAtUtc = startedAtUtc;
         LastSpeechAtUtc = startedAtUtc;
+        CurrentChunkStartedAtUtc = startedAtUtc;
+        _maxAudioBytes = maxAudioBytes;
         _audioBuffer = new PooledAudioBuffer(maxAudioBytes);
     }
 
@@ -38,6 +43,11 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// Gets the configured language tag.
     /// </summary>
     public string Language { get; }
+
+    /// <summary>
+    /// Gets the stable logical stream identifier.
+    /// </summary>
+    public LogicalStreamId LogicalStreamId { get; }
 
     /// <summary>
     /// Gets the session start timestamp.
@@ -55,9 +65,34 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     private DateTime LastSpeechAtUtc { get; set; }
 
     /// <summary>
+    /// Gets the current chunk start timestamp.
+    /// </summary>
+    private DateTime CurrentChunkStartedAtUtc { get; set; }
+
+    /// <summary>
     /// Gets the number of speech frames seen in this session.
     /// </summary>
     public int SpeechFrameCount { get; private set; }
+
+    /// <summary>
+    /// Gets the total speech duration accumulated across the logical stream.
+    /// </summary>
+    public int SpeechDurationMs { get; private set; }
+
+    /// <summary>
+    /// Gets the speech duration accumulated in the current live chunk.
+    /// </summary>
+    public int CurrentChunkSpeechDurationMs { get; private set; }
+
+    /// <summary>
+    /// Gets the total PCM byte count accumulated across the logical stream.
+    /// </summary>
+    public int StreamAudioBytes { get; private set; }
+
+    /// <summary>
+    /// Gets the PCM byte count currently buffered for the live chunk.
+    /// </summary>
+    public int CurrentChunkAudioBytes => _audioBuffer.AsMemory().Length;
 
     /// <summary>
     /// Gets a value indicating whether a visible session-start event has already been published.
@@ -73,6 +108,16 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// Gets the final transcript text.
     /// </summary>
     public string FinalText { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the current chunk index.
+    /// </summary>
+    public int CurrentChunkIndex { get; private set; } = 1;
+
+    /// <summary>
+    /// Gets the number of finalized chunks already emitted for this stream.
+    /// </summary>
+    public int FinalizedChunkCount { get; private set; }
 
     /// <summary>
     /// Gets the frame sample rate.
@@ -117,12 +162,15 @@ internal sealed class ActiveTranscriptSession : IDisposable {
         SampleRate = sampleRate;
         Channels = channels;
         LastFrameAtUtc = receivedAtUtc;
+        StreamAudioBytes += frameBytes.Length;
 
         if (!hasSpeech) {
             return true;
         }
 
         SpeechFrameCount++;
+        SpeechDurationMs += frameDurationMs;
+        CurrentChunkSpeechDurationMs += frameDurationMs;
         LastSpeechAtUtc = receivedAtUtc;
 
         return true;
@@ -177,6 +225,16 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     }
 
     /// <summary>
+    /// Gets the elapsed wall-clock duration of the current chunk.
+    /// </summary>
+    public int GetCurrentChunkElapsedMs() => (int) Math.Max(0d, (LastFrameAtUtc - CurrentChunkStartedAtUtc).TotalMilliseconds);
+
+    /// <summary>
+    /// Gets the elapsed wall-clock duration of the logical stream.
+    /// </summary>
+    public int GetStreamElapsedMs() => (int) Math.Max(0d, (LastFrameAtUtc - StartedAtUtc).TotalMilliseconds);
+
+    /// <summary>
     /// Returns a value indicating whether a new partial attempt is allowed.
     /// </summary>
     public bool CanAttemptPartial(DateTime utcNow, TimeSpan minInterval) =>
@@ -201,6 +259,20 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     public TimeSpan GetLastPartialLatency() => LastPartialLatency;
 
     /// <summary>
+    /// Begins a new live chunk after one chunk final has been emitted.
+    /// </summary>
+    public void BeginNextChunk(DateTime startedAtUtc) {
+        _audioBuffer.Clear();
+        CurrentChunkStartedAtUtc = startedAtUtc;
+        CurrentChunkSpeechDurationMs = 0;
+        LatestPartialText = string.Empty;
+        LastPartialAttemptUtc = DateTime.MinValue;
+        LastPartialLatency = TimeSpan.Zero;
+        HasObservedPartialLatency = false;
+        CurrentChunkIndex++;
+    }
+
+    /// <summary>
     /// Records a partial transcript if it changed.
     /// </summary>
     public TranscriptPartialEvent? UpdatePartial(string text, string normalizedText, DateTime receivedAtUtc) {
@@ -211,23 +283,59 @@ internal sealed class ActiveTranscriptSession : IDisposable {
 
         LatestPartialText = normalizedText;
         var sequence = _segments.Count + 1;
-        _segments.Add(new TranscriptSegment(sequence, text, isFinal: false, receivedAtUtc));
-        return new TranscriptPartialEvent(SessionId, receivedAtUtc, text, normalizedText, sequence);
+        _segments.Add(new TranscriptSegment(sequence, CurrentChunkIndex, text, isFinal: false, receivedAtUtc));
+        return new TranscriptPartialEvent(SessionId, LogicalStreamId, receivedAtUtc, text, normalizedText, sequence);
     }
 
     /// <summary>
     /// Records the final transcript text.
     /// </summary>
-    public TranscriptFinalEvent? UpdateFinal(string text, string normalizedText, DateTime receivedAtUtc) {
+    public TranscriptFinalEvent? UpdateFinal(
+        string text,
+        string normalizedText,
+        DateTime receivedAtUtc,
+        bool isChunkFinal,
+        bool isStreamFinal
+    ) {
         if (string.IsNullOrEmpty(normalizedText)) {
-            FinalText = string.Empty;
+            if (isStreamFinal && FinalizedChunkCount == 0) {
+                FinalText = string.Empty;
+            }
+
             return null;
         }
 
-        FinalText = normalizedText;
+        AppendToFinalText(normalizedText);
         var sequence = _segments.Count + 1;
-        _segments.Add(new TranscriptSegment(sequence, text, isFinal: true, receivedAtUtc));
-        return new TranscriptFinalEvent(SessionId, receivedAtUtc, text, normalizedText, sequence);
+        _segments.Add(new TranscriptSegment(sequence, CurrentChunkIndex, text, isFinal: true, receivedAtUtc));
+        if (isChunkFinal) {
+            FinalizedChunkCount++;
+        }
+
+        return new TranscriptFinalEvent(
+            SessionId,
+            LogicalStreamId,
+            receivedAtUtc,
+            text,
+            normalizedText,
+            sequence,
+            CurrentChunkIndex,
+            isChunkFinal,
+            isStreamFinal
+        );
+    }
+
+    private void AppendToFinalText(string normalizedText) {
+        if (string.IsNullOrWhiteSpace(normalizedText)) {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(FinalText)) {
+            FinalText = normalizedText;
+            return;
+        }
+
+        FinalText = $"{FinalText} {normalizedText}";
     }
 
     /// <summary>
@@ -236,6 +344,7 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     public TranscriptSessionSnapshot CreateSnapshot(bool isActive, bool wasDiscarded, DateTime? endedAtUtc) {
         return new TranscriptSessionSnapshot(
             SessionId,
+            LogicalStreamId,
             StartedAtUtc,
             endedAtUtc,
             isActive,
@@ -244,6 +353,8 @@ internal sealed class ActiveTranscriptSession : IDisposable {
             Language,
             FinalText,
             LatestPartialText,
+            CurrentChunkIndex,
+            FinalizedChunkCount,
             _segments.ToArray()
         );
     }

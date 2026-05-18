@@ -18,7 +18,10 @@ internal sealed class ConsoleTranscriptionHarness : ITranscriptionObserver {
 
     /// <inheritdoc />
     public void OnSessionStarted(TranscriptSessionStartedEvent eventArgs) {
-        _logger.LogInfo($"[Harness] Session {eventArgs.SessionId} started ({eventArgs.Source}, {eventArgs.Language}).");
+        _logger.LogInfo(
+            $"[Harness] Session {eventArgs.SessionId} stream={eventArgs.LogicalStreamId} " +
+            $"started ({eventArgs.Source}, {eventArgs.Language})."
+        );
     }
 
     /// <inheritdoc />
@@ -28,17 +31,24 @@ internal sealed class ConsoleTranscriptionHarness : ITranscriptionObserver {
 
     /// <inheritdoc />
     public void OnFinalResult(TranscriptFinalEvent eventArgs) {
-        _logger.LogInfo($"[Harness] Final #{eventArgs.Sequence}: {eventArgs.Text}");
+        _logger.LogInfo(
+            $"[Harness] Final #{eventArgs.Sequence} stream={eventArgs.LogicalStreamId} " +
+            $"chunk={eventArgs.ChunkIndex} chunkFinal={eventArgs.IsChunkFinal} " +
+            $"streamFinal={eventArgs.IsStreamFinal}: {eventArgs.Text}"
+        );
     }
 
     /// <inheritdoc />
     public void OnSessionEnded(TranscriptSessionEndedEvent eventArgs) {
         if (eventArgs.WasDiscarded) {
-            _logger.LogDebug($"[Harness] Session {eventArgs.SessionId} discarded.");
+            _logger.LogDebug($"[Harness] Session {eventArgs.SessionId} stream={eventArgs.LogicalStreamId} discarded.");
             return;
         }
 
-        _logger.LogInfo($"[Harness] Session {eventArgs.SessionId} completed. Final text: {eventArgs.FinalText}");
+        _logger.LogInfo(
+            $"[Harness] Session {eventArgs.SessionId} stream={eventArgs.LogicalStreamId} " +
+            $"completed. Final text: {eventArgs.FinalText}"
+        );
     }
 
     /// <inheritdoc />

@@ -63,6 +63,7 @@ internal sealed class PhraseTriggerRegistry {
     /// </summary>
     public PhraseMatchedEvent[] Evaluate(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         string text,
         bool isFinal,
         DateTime occurredAtUtc
@@ -88,6 +89,7 @@ internal sealed class PhraseTriggerRegistry {
             Array.Resize(ref matches, matches.Length + 1);
             matches[^1] = new PhraseMatchedEvent(
                 sessionId,
+                logicalStreamId,
                 occurredAtUtc,
                 entry.Handle,
                 entry.Definition.Id,

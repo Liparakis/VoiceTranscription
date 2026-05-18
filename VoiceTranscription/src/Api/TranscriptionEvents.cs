@@ -9,8 +9,9 @@ public abstract class TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionEvent"/> class.
     /// </summary>
-    protected TranscriptSessionEvent(TranscriptSessionId sessionId, DateTime receivedAtUtc) {
+    protected TranscriptSessionEvent(TranscriptSessionId sessionId, LogicalStreamId logicalStreamId, DateTime receivedAtUtc) {
         SessionId = sessionId;
+        LogicalStreamId = logicalStreamId;
         ReceivedAtUtc = receivedAtUtc;
     }
 
@@ -18,6 +19,11 @@ public abstract class TranscriptSessionEvent {
     /// Gets the session identifier.
     /// </summary>
     public TranscriptSessionId SessionId { get; }
+
+    /// <summary>
+    /// Gets the stable logical stream identifier for this event.
+    /// </summary>
+    public LogicalStreamId LogicalStreamId { get; }
 
     /// <summary>
     /// Gets the UTC event timestamp.
@@ -34,11 +40,12 @@ public sealed class TranscriptSessionStartedEvent : TranscriptSessionEvent {
     /// </summary>
     public TranscriptSessionStartedEvent(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         DateTime receivedAtUtc,
         TranscriptionSource source,
         string language
     )
-        : base(sessionId, receivedAtUtc) {
+        : base(sessionId, logicalStreamId, receivedAtUtc) {
         Source = source;
         Language = language;
     }
@@ -63,12 +70,13 @@ public sealed class TranscriptPartialEvent : TranscriptSessionEvent {
     /// </summary>
     public TranscriptPartialEvent(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         DateTime receivedAtUtc,
         string text,
         string normalizedText,
         int sequence
     )
-        : base(sessionId, receivedAtUtc) {
+        : base(sessionId, logicalStreamId, receivedAtUtc) {
         Text = text;
         NormalizedText = normalizedText;
         Sequence = sequence;
@@ -99,15 +107,22 @@ public sealed class TranscriptFinalEvent : TranscriptSessionEvent {
     /// </summary>
     public TranscriptFinalEvent(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         DateTime receivedAtUtc,
         string text,
         string normalizedText,
-        int sequence
+        int sequence,
+        int chunkIndex,
+        bool isChunkFinal,
+        bool isStreamFinal
     )
-        : base(sessionId, receivedAtUtc) {
+        : base(sessionId, logicalStreamId, receivedAtUtc) {
         Text = text;
         NormalizedText = normalizedText;
         Sequence = sequence;
+        ChunkIndex = chunkIndex;
+        IsChunkFinal = isChunkFinal;
+        IsStreamFinal = isStreamFinal;
     }
 
     /// <summary>
@@ -124,6 +139,21 @@ public sealed class TranscriptFinalEvent : TranscriptSessionEvent {
     /// Gets the per-session sequence number.
     /// </summary>
     public int Sequence { get; }
+
+    /// <summary>
+    /// Gets the chunk index that produced this final event.
+    /// </summary>
+    public int ChunkIndex { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether this final closed one chunk.
+    /// </summary>
+    public bool IsChunkFinal { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether this final closed the logical stream.
+    /// </summary>
+    public bool IsStreamFinal { get; }
 }
 
 /// <summary>
@@ -135,11 +165,12 @@ public sealed class TranscriptSessionEndedEvent : TranscriptSessionEvent {
     /// </summary>
     public TranscriptSessionEndedEvent(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         DateTime receivedAtUtc,
         string finalText,
         bool wasDiscarded
     )
-        : base(sessionId, receivedAtUtc) {
+        : base(sessionId, logicalStreamId, receivedAtUtc) {
         FinalText = finalText;
         WasDiscarded = wasDiscarded;
     }
@@ -164,6 +195,7 @@ public sealed class PhraseMatchedEvent : TranscriptSessionEvent {
     /// </summary>
     public PhraseMatchedEvent(
         TranscriptSessionId sessionId,
+        LogicalStreamId logicalStreamId,
         DateTime receivedAtUtc,
         PhraseTriggerHandle handle,
         string triggerId,
@@ -171,7 +203,7 @@ public sealed class PhraseMatchedEvent : TranscriptSessionEvent {
         string text,
         bool isFinal
     )
-        : base(sessionId, receivedAtUtc) {
+        : base(sessionId, logicalStreamId, receivedAtUtc) {
         Handle = handle;
         TriggerId = triggerId;
         MatchedPhrase = matchedPhrase;
