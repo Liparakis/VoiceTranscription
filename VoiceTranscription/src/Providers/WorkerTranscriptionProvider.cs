@@ -293,7 +293,8 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
 
             if (response.status == WorkerResponseStatus.Ok) {
                 var text = string.IsNullOrWhiteSpace(response.message) ? null : response.message;
-                LogRequestResult(requestKind, pcm16Data.Length, sampleRate, channels, response.status, stopwatch.Elapsed, text);
+                //LogRequestResult(requestKind, pcm16Data.Length, sampleRate, channels, response.status,
+                // stopwatch.Elapsed, text);
                 PublishStatus(
                     CreateStatus(
                         _status.State,
@@ -314,9 +315,8 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
                 return text;
             }
 
-            LogRequestResult(
-                requestKind, pcm16Data.Length, sampleRate, channels, response.status, stopwatch.Elapsed, response.message
-            );
+            //LogRequestResult(requestKind, pcm16Data.Length, sampleRate, channels, response.status, stopwatch.Elapsed,
+            // response.message);
             HandleRuntimeFailure(response.message, null);
             return null;
         } catch (Exception exception) {
@@ -404,7 +404,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
         TimeSpan elapsed,
         string? text
     ) {
-        _logger.LogInfo(
+        _logger.LogDebug(
             $"[WorkerRequest] kind={requestKind} status={status} " +
             $"pcmBytes={pcmBytes} sampleRate={sampleRate} channels={channels} " +
             $"elapsedMs={elapsed.TotalMilliseconds:F0} textBytes={text?.Length ?? 0} " +
@@ -467,10 +467,6 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
             return backend;
         }
 
-        if (string.Equals(message, "ready", StringComparison.OrdinalIgnoreCase)) {
-            return TranscriptionBackend.Cpu;
-        }
-
         return TranscriptionBackend.Cpu;
     }
 
@@ -513,7 +509,8 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
         if (requestedBackend == TranscriptionBackend.Vulkan &&
             actualBackend != TranscriptionBackend.Vulkan &&
             !fallbackToCpu) {
-            return "Vulkan was requested explicitly, but the worker did not start with the Vulkan backend and CPU fallback is disabled.";
+            return
+                "Vulkan was requested explicitly, but the worker did not start with the Vulkan backend and CPU fallback is disabled.";
         }
 
         return null;
