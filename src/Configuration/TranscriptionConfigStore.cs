@@ -8,6 +8,9 @@ namespace VoiceTranscription.Configuration;
 /// Owns the bound BepInEx config entries and can produce immutable runtime snapshots on demand.
 /// </summary>
 internal sealed class TranscriptionConfigStore {
+    private const string LegacyWorkerExecutablePath = "Worker\\VoiceTranscription.Worker.exe";
+    private const string NativeWorkerExecutablePath = "Worker\\VoiceTranscription.NativeWorker.exe";
+
     private readonly ConfigFile _configFile;
     private readonly ConfigEntry<bool> _enabled;
     private readonly ConfigEntry<bool> _enablePartialResults;
@@ -47,9 +50,15 @@ internal sealed class TranscriptionConfigStore {
             "Path to the local Whisper GGML model asset relative to the plugin folder or as an absolute path. This remains supported for custom models and backward compatibility."
         );
         _workerExecutablePath = configFile.Bind(
-            "Worker", "ExecutablePath", "Worker\\VoiceTranscription.Worker.exe",
+            "Worker", "ExecutablePath", NativeWorkerExecutablePath,
             "Path to the external transcription worker executable relative to the plugin folder or as an absolute path."
         );
+        if (string.Equals(
+                _workerExecutablePath.Value, LegacyWorkerExecutablePath, System.StringComparison.OrdinalIgnoreCase
+            )) {
+            _workerExecutablePath.Value = NativeWorkerExecutablePath;
+            _configFile.Save();
+        }
         _backend = configFile.Bind(
             "Worker", "Backend", TranscriptionBackend.Cpu,
             "Preferred worker backend. Auto prefers Vulkan and falls back to CPU."
@@ -112,7 +121,7 @@ internal sealed class TranscriptionConfigStore {
             _language.Value,
             effectivePreset,
             _modelPath.Value,
-            _workerExecutablePath.Value,
+            ResolveEffectiveWorkerExecutablePath(_workerExecutablePath.Value),
             _backend.Value,
             _fallbackToCpu.Value,
             _workerAutoRestart.Value,
@@ -170,6 +179,14 @@ internal sealed class TranscriptionConfigStore {
         }
 
         return value > max ? max : value;
+    }
+
+    private static string ResolveEffectiveWorkerExecutablePath(string configuredWorkerExecutablePath) {
+        return string.Equals(
+            configuredWorkerExecutablePath, LegacyWorkerExecutablePath, System.StringComparison.OrdinalIgnoreCase
+        )
+            ? NativeWorkerExecutablePath
+            : configuredWorkerExecutablePath;
     }
 
     private static TranscriptionModelPreset ResolveEffectivePreset(

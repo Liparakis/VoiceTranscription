@@ -11,7 +11,7 @@ using BepInEx.Logging;
 using VoiceTranscription.Api;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.ModelManagement;
-using VoiceTranscription.Shared.Protocol;
+using VoiceTranscription.Protocol;
 
 namespace VoiceTranscription.Providers;
 
@@ -229,12 +229,13 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
                            .GetAwaiter()
                            .GetResult();
             var actualBackend = ParseBackend(response.message);
-            var warning = actualBackend == TranscriptionBackend.Cpu && backend != TranscriptionBackend.Cpu
-                ? "The preferred backend was unavailable and the worker is using CPU."
-                : null;
-            var state = actualBackend != backend && backend != TranscriptionBackend.Cpu
-                ? WorkerLifecycleState.Degraded
-                : WorkerLifecycleState.Running;
+            var warning = BuildBackendWarning(backend, actualBackend, config.FallbackToCpu);
+            var failureMessage = BuildBackendFailure(backend, actualBackend, config.FallbackToCpu);
+            var state = failureMessage != null
+                ? WorkerLifecycleState.Failed
+                : IsCompatibleBackendSelection(backend, actualBackend)
+                    ? WorkerLifecycleState.Running
+                    : WorkerLifecycleState.Degraded;
 
             PublishStatus(
                 CreateStatus(
@@ -245,12 +246,17 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
                     actualBackend,
                     config.EnablePartialResults,
                     config.FallbackToCpu,
-                    lastError: null,
+                    lastError: failureMessage,
                     lastWarning: warning,
                     lastRequestLatencyMs: null,
                     lastFinalLatencyMs: null
                 )
             );
+
+            if (failureMessage != null) {
+                DisposeWorkerResources();
+            }
+
             _hasAttemptedAutoRestart = false;
         } catch (Exception exception) {
             var diagnostic = _workerProcess?.GetDiagnosticSummary();
@@ -445,6 +451,51 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
         }
 
         return TranscriptionBackend.Cpu;
+    }
+
+    private static bool IsCompatibleBackendSelection(
+        TranscriptionBackend requestedBackend,
+        TranscriptionBackend actualBackend
+    ) {
+        return requestedBackend switch {
+            TranscriptionBackend.Cpu => actualBackend == TranscriptionBackend.Cpu,
+            TranscriptionBackend.Vulkan => actualBackend == TranscriptionBackend.Vulkan,
+            TranscriptionBackend.Auto => actualBackend == TranscriptionBackend.Cpu ||
+                                         actualBackend == TranscriptionBackend.Vulkan,
+            _ => actualBackend == requestedBackend,
+        };
+    }
+
+    private static string? BuildBackendWarning(
+        TranscriptionBackend requestedBackend,
+        TranscriptionBackend actualBackend,
+        bool fallbackToCpu
+    ) {
+        if (requestedBackend == TranscriptionBackend.Vulkan && actualBackend == TranscriptionBackend.Cpu) {
+            return fallbackToCpu
+                ? "The preferred Vulkan backend was unavailable and the worker fell back to CPU."
+                : "The worker did not start with the preferred Vulkan backend.";
+        }
+
+        if (requestedBackend == TranscriptionBackend.Auto && actualBackend == TranscriptionBackend.Cpu) {
+            return "Auto backend selected CPU because Vulkan was unavailable.";
+        }
+
+        return null;
+    }
+
+    private static string? BuildBackendFailure(
+        TranscriptionBackend requestedBackend,
+        TranscriptionBackend actualBackend,
+        bool fallbackToCpu
+    ) {
+        if (requestedBackend == TranscriptionBackend.Vulkan &&
+            actualBackend != TranscriptionBackend.Vulkan &&
+            !fallbackToCpu) {
+            return "Vulkan was requested explicitly, but the worker did not start with the Vulkan backend and CPU fallback is disabled.";
+        }
+
+        return null;
     }
 
     private WorkerStatusSnapshot CreateStatus(

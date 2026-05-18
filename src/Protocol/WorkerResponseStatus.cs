@@ -1,10 +1,9 @@
-namespace VoiceTranscription.Shared.Protocol;
+namespace VoiceTranscription.Protocol;
 
 /// <summary>
 /// Identifies one transcription worker response status.
 /// </summary>
-public enum WorkerResponseStatus : byte
-{
+public enum WorkerResponseStatus : byte {
     /// <summary>
     /// The request completed successfully.
     /// </summary>

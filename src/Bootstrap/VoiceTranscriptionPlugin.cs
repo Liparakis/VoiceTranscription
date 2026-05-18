@@ -43,7 +43,7 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin {
         var configStore = TranscriptionConfigFactory.CreateStore(Config);
         var config = configStore.CreateSnapshot();
         var service = new TranscriptionService(config, Logger);
-        var modelManager = new ModelManager(config);
+        var modelManager = new ModelManager(config, Logger);
         var provider = new WorkerTranscriptionProvider(configStore, modelManager, Logger);
         provider.StatusChanged += service.PublishWorkerStatus;
         provider.Initialize();

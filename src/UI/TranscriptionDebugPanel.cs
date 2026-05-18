@@ -73,6 +73,8 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
         private int _selectedBackendIndex;
         private string? _actionResultValue;
         private float _actionResultTime;
+        private bool _wasDownloadActive;
+        private string? _lastDownloadMessage;
 
         private string? ActionResult {
             get => _actionResultValue;
@@ -130,7 +132,11 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
 
             if (Time.unscaledTime >= _nextRefreshAtUnscaledTime) {
                 _nextRefreshAtUnscaledTime = Time.unscaledTime + RefreshIntervalSeconds;
-                RefreshState(forceModelRefresh: false, forceSettingsRefresh: false);
+                var downloadSnapshot = _controlSurface.GetModelDownloadSnapshot();
+                var forceModelRefresh = ShouldRefreshModelsForDownload(downloadSnapshot);
+                RefreshState(forceModelRefresh, forceSettingsRefresh: false);
+                _wasDownloadActive = downloadSnapshot.IsActive;
+                _lastDownloadMessage = downloadSnapshot.Message;
             }
 
             if (Time.unscaledTime >= _nextPerformanceSampleAtUnscaledTime) {
@@ -272,7 +278,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             );
             DrawSmallMetric(
                 "Active Model", status.ActiveModelPreset.ToString(),
-                $"{status.ActualBackend} | {(status.PartialsEnabled ? "partials" : "finals only")}",
+                BuildBackendSummary(status),
                 new Color(0.55f, 0.77f, 0.42f)
             );
             GUILayout.EndHorizontal();
@@ -615,7 +621,9 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                     DrawKeyValue("Active Path", status.ActiveModelPath);
                     DrawKeyValue("Requested Backend", status.RequestedBackend.ToString());
                     DrawKeyValue("Actual Backend", status.ActualBackend.ToString());
+                    DrawKeyValue("CPU Fallback", status.FallbackToCpu ? "Allowed" : "Disabled");
                     DrawKeyValue("Partials", status.PartialsEnabled ? "Enabled" : "Disabled");
+                    DrawKeyValue("Backend Verdict", BuildBackendVerdict(status));
                 }
             );
 
@@ -668,6 +676,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
             if (downloadSnapshot.IsActive) {
                 GUI.enabled = false;
                 GUILayout.Button("Download Active", _primaryButtonStyle, GUILayout.Height(30f));
+                GUILayout.Button("Wait", _buttonStyle, GUILayout.Height(30f));
                 GUI.enabled = true;
 
                 GUILayout.EndHorizontal();
@@ -863,9 +872,32 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
         private void StartModelDownload(ModelInfoSnapshot model) {
             if (_controlSurface!.TryStartModelDownload(model.Preset, out var errorMessage)) {
                 ActionResult = $"Started downloading '{model.DisplayName}' to '{model.FullPath}'.";
+                _wasDownloadActive = true;
+                _lastDownloadMessage = "Starting download...";
             } else {
                 ActionResult = errorMessage ?? "Unable to start the selected model download.";
             }
+        }
+
+        private bool ShouldRefreshModelsForDownload(ModelDownloadSnapshot snapshot) {
+            if (_wasDownloadActive && !snapshot.IsActive) {
+                return true;
+            }
+
+            if (snapshot.IsCompleted && !string.Equals(
+                    _lastDownloadMessage, snapshot.Message, StringComparison.Ordinal
+                )) {
+                return true;
+            }
+
+            if (!snapshot.IsActive &&
+                !string.IsNullOrWhiteSpace(snapshot.Message) &&
+                snapshot.Message.StartsWith("Download failed:", StringComparison.Ordinal) &&
+                !string.Equals(_lastDownloadMessage, snapshot.Message, StringComparison.Ordinal)) {
+                return true;
+            }
+
+            return false;
         }
 
         private void ApplySelection() {
@@ -1092,7 +1124,31 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
 
         private static string BuildRuntimeLine(WorkerStatusSnapshot status) {
             return
-                $"{status.ActiveModelPreset} | {status.ActualBackend} | {(status.PartialsEnabled ? "partials enabled" : "finals only")}";
+                $"{status.ActiveModelPreset} | req {status.RequestedBackend} -> active {status.ActualBackend} | " +
+                $"{(status.FallbackToCpu ? "CPU fallback allowed" : "CPU fallback disabled")} | " +
+                $"{(status.PartialsEnabled ? "partials enabled" : "finals only")}";
+        }
+
+        private static string BuildBackendSummary(WorkerStatusSnapshot status) {
+            return $"{BuildBackendVerdict(status)} | {(status.PartialsEnabled ? "partials" : "finals only")}";
+        }
+
+        private static string BuildBackendVerdict(WorkerStatusSnapshot status) {
+            if (status.RequestedBackend == TranscriptionBackend.Vulkan) {
+                return status.ActualBackend == TranscriptionBackend.Vulkan
+                    ? "Vulkan active"
+                    : status.FallbackToCpu
+                        ? "CPU fallback active"
+                        : "Vulkan required but unavailable";
+            }
+
+            if (status.RequestedBackend == TranscriptionBackend.Auto) {
+                return status.ActualBackend == TranscriptionBackend.Vulkan
+                    ? "Auto selected Vulkan"
+                    : "Auto selected CPU";
+            }
+
+            return "CPU active";
         }
 
         private static string BuildModelPill(ModelInfoSnapshot model, bool isActive, bool isDownloading) {

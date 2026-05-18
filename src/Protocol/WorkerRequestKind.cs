@@ -1,10 +1,9 @@
-namespace VoiceTranscription.Shared.Protocol;
+namespace VoiceTranscription.Protocol;
 
 /// <summary>
 /// Identifies one transcription worker pipe operation.
 /// </summary>
-public enum WorkerRequestKind : byte
-{
+public enum WorkerRequestKind : byte {
     /// <summary>
     /// Checks that the worker is alive and initialized.
     /// </summary>

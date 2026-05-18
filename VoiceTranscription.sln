@@ -5,9 +5,26 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VoiceTranscription", "VoiceTranscription.csproj", "{A276A2C7-E4B4-49E7-B954-157FD33BE000}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VoiceTranscription.Shared", "Shared\VoiceTranscription.Shared.csproj", "{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VoiceTranscription.Worker", "Worker\VoiceTranscription.Worker.csproj", "{4CB6E15F-6364-466D-A2BB-532F00D42E79}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "WorkerCpp", "WorkerCpp", "{91BCE127-0F78-483F-8FB3-64AF35582BA8}"
+	ProjectSection(SolutionItems) = preProject
+		..\Worker\CMakeLists.txt = ..\Worker\CMakeLists.txt
+		..\Worker\publish.ps1 = ..\Worker\publish.ps1
+		..\Worker\src\main.cpp = ..\Worker\src\main.cpp
+		..\Worker\src\config\WorkerOptions.cpp = ..\Worker\src\config\WorkerOptions.cpp
+		..\Worker\src\config\WorkerOptions.h = ..\Worker\src\config\WorkerOptions.h
+		..\Worker\src\ipc\PipeIo.cpp = ..\Worker\src\ipc\PipeIo.cpp
+		..\Worker\src\ipc\PipeIo.h = ..\Worker\src\ipc\PipeIo.h
+		..\Worker\src\ipc\WorkerProtocol.h = ..\Worker\src\ipc\WorkerProtocol.h
+		..\Worker\src\ipc\WorkerServer.cpp = ..\Worker\src\ipc\WorkerServer.cpp
+		..\Worker\src\ipc\WorkerServer.h = ..\Worker\src\ipc\WorkerServer.h
+		..\Worker\src\platform\ScopedHandle.h = ..\Worker\src\platform\ScopedHandle.h
+		..\Worker\src\platform\Win32Util.cpp = ..\Worker\src\platform\Win32Util.cpp
+		..\Worker\src\platform\Win32Util.h = ..\Worker\src\platform\Win32Util.h
+		..\Worker\src\runtime\NativeWhisperTranscriber.cpp = ..\Worker\src\runtime\NativeWhisperTranscriber.cpp
+		..\Worker\src\runtime\NativeWhisperTranscriber.h = ..\Worker\src\runtime\NativeWhisperTranscriber.h
+		..\Worker\src\runtime\WhisperApi.cpp = ..\Worker\src\runtime\WhisperApi.cpp
+		..\Worker\src\runtime\WhisperApi.h = ..\Worker\src\runtime\WhisperApi.h
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -31,30 +48,6 @@ Global
 		{A276A2C7-E4B4-49E7-B954-157FD33BE000}.Release|x64.Build.0 = Release|Any CPU
 		{A276A2C7-E4B4-49E7-B954-157FD33BE000}.Release|x86.ActiveCfg = Release|Any CPU
 		{A276A2C7-E4B4-49E7-B954-157FD33BE000}.Release|x86.Build.0 = Release|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Debug|x64.Build.0 = Debug|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Debug|x86.Build.0 = Debug|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Release|Any CPU.Build.0 = Release|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Release|x64.ActiveCfg = Release|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Release|x64.Build.0 = Release|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Release|x86.ActiveCfg = Release|Any CPU
-		{0E646548-48D7-45A0-A47C-4D3F2A2A5EC3}.Release|x86.Build.0 = Release|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Debug|x64.Build.0 = Debug|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Debug|x86.Build.0 = Debug|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Release|Any CPU.Build.0 = Release|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Release|x64.ActiveCfg = Release|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Release|x64.Build.0 = Release|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Release|x86.ActiveCfg = Release|Any CPU
-		{4CB6E15F-6364-466D-A2BB-532F00D42E79}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

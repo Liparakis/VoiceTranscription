@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Reflection;
 using System.Threading.Tasks;
+using BepInEx.Logging;
 using VoiceTranscription.Api;
 
 namespace VoiceTranscription.ModelManagement;
@@ -16,14 +17,19 @@ namespace VoiceTranscription.ModelManagement;
 internal sealed class ModelManager {
     private static readonly HttpClient HttpClient = new();
     private readonly string _modelDirectory;
+    private readonly ManualLogSource _logger;
     private readonly object _downloadSync = new();
     private ModelDownloadSnapshot _downloadSnapshot = new(false, false, string.Empty, null, 0, null, null);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ModelManager"/> class.
     /// </summary>
-    public ModelManager(TranscriptionConfig config) {
+    public ModelManager(TranscriptionConfig config, ManualLogSource logger) {
+        _logger = logger;
         _modelDirectory = ResolveModelDirectory(config.ModelPath);
+        _logger.LogInfo(
+            $"Model manager initialized. Configured model path '{config.ModelPath}' resolves to directory '{_modelDirectory}'."
+        );
     }
 
     /// <summary>
@@ -166,6 +172,7 @@ internal sealed class ModelManager {
             );
         }
 
+        _logger.LogInfo($"Starting model download '{entry.DisplayName}' to '{targetPath}'.");
         _ = Task.Run(() => DownloadModelAsync(entry, targetPath));
         errorMessage = null;
         return true;
@@ -207,41 +214,52 @@ internal sealed class ModelManager {
         var tempPath = targetPath + ".download";
         try {
             Directory.CreateDirectory(_modelDirectory);
+            _logger.LogInfo($"Ensured model directory exists: '{_modelDirectory}'.");
 
             using var response = await HttpClient.GetAsync(entry.DownloadUrl, HttpCompletionOption.ResponseHeadersRead)
                                                  .ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             var totalBytes = response.Content.Headers.ContentLength ?? entry.ApproximateSizeBytes;
-
-            await using var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            await using var output = new FileStream(
-                tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true
+            _logger.LogInfo(
+                $"Downloading '{entry.DisplayName}' from '{entry.DownloadUrl}' to temporary path '{tempPath}'."
             );
-            var buffer = new byte[81920];
-            long received = 0;
-            while (true) {
-                var read = await input.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false);
-                if (read <= 0) {
-                    break;
+
+            await using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+            await using (var output = new FileStream(
+                             tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true
+                         )) {
+                var buffer = new byte[81920];
+                long received = 0;
+                while (true) {
+                    var read = await input.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false);
+                    if (read <= 0) {
+                        break;
+                    }
+
+                    await output.WriteAsync(buffer, 0, read).ConfigureAwait(false);
+                    received += read;
+                    SetDownloadSnapshot(
+                        new ModelDownloadSnapshot(
+                            true, false, entry.DisplayName, targetPath, received, totalBytes,
+                            "Downloading..."
+                        )
+                    );
                 }
 
-                await output.WriteAsync(buffer, 0, read).ConfigureAwait(false);
-                received += read;
-                SetDownloadSnapshot(
-                    new ModelDownloadSnapshot(
-                        true, false, entry.DisplayName, targetPath, received, totalBytes,
-                        "Downloading..."
-                    )
-                );
+                await output.FlushAsync().ConfigureAwait(false);
             }
 
-            await output.FlushAsync().ConfigureAwait(false);
-
             if (File.Exists(targetPath)) {
+                _logger.LogInfo($"Deleting existing model file before replace: '{targetPath}'.");
                 File.Delete(targetPath);
             }
 
             File.Move(tempPath, targetPath);
+            var savedFileExists = File.Exists(targetPath);
+            var savedFileSize = savedFileExists ? new FileInfo(targetPath).Length : 0;
+            _logger.LogInfo(
+                $"Model download complete for '{entry.DisplayName}'. Saved to '{targetPath}'. Exists={savedFileExists}. Size={savedFileSize} bytes."
+            );
             SetDownloadSnapshot(
                 new ModelDownloadSnapshot(
                     false, true, entry.DisplayName, targetPath, totalBytes, totalBytes,
@@ -250,6 +268,9 @@ internal sealed class ModelManager {
             );
         } catch (Exception exception) {
             TryDelete(tempPath);
+            _logger.LogWarning(
+                $"Model download failed for '{entry.DisplayName}' targeting '{targetPath}': {exception}"
+            );
             SetDownloadSnapshot(
                 new ModelDownloadSnapshot(
                     false, false, entry.DisplayName, targetPath, 0, entry.ApproximateSizeBytes,

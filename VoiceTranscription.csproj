@@ -55,30 +55,21 @@
     <None Include="Models\**\*.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Remove="Worker\**\*.cs" />
-    <Compile Remove="Shared\obj\**\*.cs" />
-    <Compile Remove="Shared\bin\**\*.cs" />
-    <EmbeddedResource Remove="Worker\**\*" />
-    <None Remove="Worker\**\*" />
-    <None Remove="Shared\**\*" />
-  </ItemGroup>
-
-  <Target Name="BuildWorkerProject" BeforeTargets="Build">
-    <MSBuild
-      Projects="Worker\VoiceTranscription.Worker.csproj"
-      Targets="Build"
-      Properties="Configuration=$(Configuration)" />
+  <Target Name="BuildNativeWorkerProject" BeforeTargets="Build">
+    <Exec
+      Command="powershell -ExecutionPolicy Bypass -File &quot;..\Worker\publish.ps1&quot; -Configuration $(Configuration)" />
   </Target>
 
-  <Target Name="CopyWorkerOutput" AfterTargets="Build">
+  <Target Name="CopyNativeWorkerOutput" AfterTargets="Build">
+    <RemoveDir Directories="$(OutDir)Worker" />
+
     <ItemGroup>
-      <WorkerOutput Include="Worker\bin\$(Configuration)\net8.0\**\*.*" />
+      <NativeWorkerOutput Include="..\Worker\out\publish\win-x64\**\*.*" />
     </ItemGroup>
 
     <Copy
-      SourceFiles="@(WorkerOutput)"
-      DestinationFiles="@(WorkerOutput->'$(OutDir)Worker\%(RecursiveDir)%(Filename)%(Extension)')"
+      SourceFiles="@(NativeWorkerOutput)"
+      DestinationFiles="@(NativeWorkerOutput->'$(OutDir)Worker\%(RecursiveDir)%(Filename)%(Extension)')"
       SkipUnchangedFiles="true" />
   </Target>
 
