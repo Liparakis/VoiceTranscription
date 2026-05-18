@@ -1,6 +1,9 @@
 using System;
+using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Triggers;
 
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Events;
 
 /// <summary>
 /// Base class for session-scoped transcription events.

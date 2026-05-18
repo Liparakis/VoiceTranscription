@@ -2,7 +2,9 @@ using System;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
-using VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api.Events;
+using VoiceTranscription.Api.Triggers;
 using VoiceTranscription.Utilities;
 
 namespace VoiceTranscription.Triggers;

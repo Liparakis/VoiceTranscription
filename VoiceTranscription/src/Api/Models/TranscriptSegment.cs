@@ -1,6 +1,6 @@
 using System;
 
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Models;
 
 /// <summary>
 /// Represents one transcript segment published by the engine.

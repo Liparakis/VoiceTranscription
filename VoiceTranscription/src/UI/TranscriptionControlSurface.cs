@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api.Models;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.ModelManagement;
 using VoiceTranscription.Providers;

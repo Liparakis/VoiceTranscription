@@ -4,7 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using BepInEx.Logging;
-using VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.Providers;
 

@@ -2,6 +2,7 @@ using System;
 using BepInEx.Logging;
 using SsmpVoiceChat.Common;
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Config;
 using VoiceTranscription.Sessions;
 
 namespace VoiceTranscription.Pipeline;

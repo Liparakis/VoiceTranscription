@@ -1,6 +1,6 @@
 using System;
 
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Types;
 
 /// <summary>
 /// Identifies a single utterance session.

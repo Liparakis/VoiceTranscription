@@ -2,7 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using BepInEx.Logging;
-using VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api.Config;
+using VoiceTranscription.Api.Events;
+using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Triggers;
+using VoiceTranscription.Harness.Interfaces;
+using VoiceTranscription.Sessions.Interfaces;
 using VoiceTranscription.Triggers;
 
 namespace VoiceTranscription.Sessions;

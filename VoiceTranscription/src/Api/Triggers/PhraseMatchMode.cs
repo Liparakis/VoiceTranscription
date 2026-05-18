@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Triggers;
 
 /// <summary>
 /// Controls how a phrase trigger evaluates transcript text.

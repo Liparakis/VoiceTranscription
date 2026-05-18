@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
+using VoiceTranscription.Api.Types;
 
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Api.Models;
 
 /// <summary>
 /// Represents an immutable view of a transcript session.

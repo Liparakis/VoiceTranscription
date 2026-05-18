@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.ModelManagement;
 

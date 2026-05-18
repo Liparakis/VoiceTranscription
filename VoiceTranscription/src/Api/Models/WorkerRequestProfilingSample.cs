@@ -1,7 +1,7 @@
 using System;
 using VoiceTranscription.Protocol;
-
-namespace VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
+namespace VoiceTranscription.Api.Models;
 
 /// <summary>
 /// Immutable attribution sample captured for one worker request.

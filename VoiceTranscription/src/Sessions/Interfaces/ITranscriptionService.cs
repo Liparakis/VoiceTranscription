@@ -1,7 +1,12 @@
 using System;
 using System.Collections.Generic;
+using VoiceTranscription.Api;
+using VoiceTranscription.Api.Config;
+using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Triggers;
+using VoiceTranscription.Harness.Interfaces;
 
-namespace VoiceTranscription.Api;
+namespace VoiceTranscription.Sessions.Interfaces;
 
 /// <summary>
 /// Exposes transcription state and subscription hooks for downstream mods.

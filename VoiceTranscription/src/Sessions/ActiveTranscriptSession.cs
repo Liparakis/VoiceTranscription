@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
-using VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api.Events;
+using VoiceTranscription.Api.Models;
 using VoiceTranscription.Buffers;
 
 namespace VoiceTranscription.Sessions;

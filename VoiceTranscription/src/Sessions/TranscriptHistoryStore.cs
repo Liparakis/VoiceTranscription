@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using VoiceTranscription.Api;
+using VoiceTranscription.Api.Models;
 
 namespace VoiceTranscription.Sessions;
 

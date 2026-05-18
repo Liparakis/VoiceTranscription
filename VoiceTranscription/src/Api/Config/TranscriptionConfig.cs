@@ -1,4 +1,6 @@
-namespace VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
+
+namespace VoiceTranscription.Api.Config;
 
 /// <summary>
 /// Immutable configuration snapshot used by the engine and exposed to consumers.

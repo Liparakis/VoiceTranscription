@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace VoiceTranscription.Providers;
+namespace VoiceTranscription.Providers.Interfaces;
 
 /// <summary>
 /// Defines the local provider used by the background transcription worker.

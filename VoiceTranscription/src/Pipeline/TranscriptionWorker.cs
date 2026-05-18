@@ -5,8 +5,10 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using BepInEx.Logging;
-using VoiceTranscription.Api;
-using VoiceTranscription.Providers;
+using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api.Config;
+using VoiceTranscription.Api.Events;
+using VoiceTranscription.Providers.Interfaces;
 using VoiceTranscription.Sessions;
 using VoiceTranscription.Utilities;
 

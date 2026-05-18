@@ -1,5 +1,6 @@
 using BepInEx.Configuration;
-using VoiceTranscription.Api;
+using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api.Config;
 using VoiceTranscription.ModelManagement;
 
 namespace VoiceTranscription.Configuration;

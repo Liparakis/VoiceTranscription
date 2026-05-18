@@ -1,4 +1,8 @@
-namespace VoiceTranscription.Api;
+using VoiceTranscription.Api;
+using VoiceTranscription.Api.Events;
+using VoiceTranscription.Sessions.Interfaces;
+
+namespace VoiceTranscription.Harness.Interfaces;
 
 /// <summary>
 /// Receives transcription lifecycle events from <see cref="ITranscriptionService"/>.
