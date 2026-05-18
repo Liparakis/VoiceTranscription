@@ -14,13 +14,17 @@ public sealed class WorkerProfilingSnapshot {
         IReadOnlyList<WorkerProfilingAggregateRow> requestKindRows,
         IReadOnlyList<WorkerProfilingAggregateRow> payloadBucketRows,
         WorkerProfilingStageBreakdown stageBreakdown,
-        int totalSampleCount
+        int totalSampleCount,
+        int steadyStateSampleCount,
+        int excludedWarmupSampleCount
     ) {
         RecentSamples = recentSamples;
         RequestKindRows = requestKindRows;
         PayloadBucketRows = payloadBucketRows;
         StageBreakdown = stageBreakdown;
         TotalSampleCount = totalSampleCount;
+        SteadyStateSampleCount = steadyStateSampleCount;
+        ExcludedWarmupSampleCount = excludedWarmupSampleCount;
     }
 
     public IReadOnlyList<WorkerRequestProfilingSample> RecentSamples { get; }
@@ -32,6 +36,10 @@ public sealed class WorkerProfilingSnapshot {
     public WorkerProfilingStageBreakdown StageBreakdown { get; }
 
     public int TotalSampleCount { get; }
+
+    public int SteadyStateSampleCount { get; }
+
+    public int ExcludedWarmupSampleCount { get; }
 }
 
 /// <summary>

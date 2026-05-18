@@ -4,6 +4,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$WhisperVersion = "v1.8.4"
+$WhisperRepoUrl = "https://github.com/ggml-org/whisper.cpp.git"
 
 function Get-VisualStudioInstallPath {
     $vsWhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -117,10 +119,82 @@ function Quote-CmdArg {
     return "`"$Value`""
 }
 
+function Get-DefaultWhisperVendorRoot {
+    $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+    if ([string]::IsNullOrWhiteSpace($localAppData)) {
+        throw "LocalApplicationData could not be resolved."
+    }
+
+    return Join-Path $localAppData "VoiceTranscription\deps\whisper.cpp\$WhisperVersion"
+}
+
+function Ensure-WhisperVendorRoot {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$VendorRoot
+    )
+
+    if (Test-Path $VendorRoot) {
+        return "reused"
+    }
+
+    $vendorParent = Split-Path -Parent $VendorRoot
+    if (!(Test-Path $vendorParent)) {
+        New-Item -ItemType Directory -Force -Path $vendorParent | Out-Null
+    }
+
+    Write-Host "Bootstrapping whisper.cpp $WhisperVersion into '$VendorRoot'."
+    & git clone --branch $WhisperVersion --depth 1 $WhisperRepoUrl $VendorRoot
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to clone whisper.cpp $WhisperVersion into '$VendorRoot'."
+    }
+
+    return "bootstrapped"
+}
+
+function Ensure-WhisperLocalPatches {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$VendorRoot,
+
+        [Parameter(Mandatory = $true)]
+        [string]$PatchFile
+    )
+
+    $targetFile = Join-Path $VendorRoot "ggml\src\ggml-vulkan\CMakeLists.txt"
+    if (!(Test-Path $targetFile)) {
+        throw "Expected Vulkan CMake file was not found at '$targetFile'."
+    }
+
+    $targetContent = Get-Content -LiteralPath $targetFile -Raw
+    if ($targetContent.Contains("VULKAN_SHADER_GEN_CONFIGURE_ARGS")) {
+        return "already-applied"
+    }
+
+    if (!(Test-Path $PatchFile)) {
+        throw "Required local patch file was not found at '$PatchFile'."
+    }
+
+    & git -C $VendorRoot apply $PatchFile
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to apply local whisper.cpp patch '$PatchFile'."
+    }
+
+    return "applied"
+}
+
 $workerRoot = $PSScriptRoot
-$repoRoot = Join-Path (Split-Path -Parent $workerRoot) "VoiceTranscription"
-$vendorRoot = Join-Path $repoRoot "vendor\whisper.cpp-1.8.2"
-$vendorBuildDir = Join-Path "C:\tmp\vt-whisper-build" $Configuration
+$defaultVendorRoot = Get-DefaultWhisperVendorRoot
+$vendorRoot = if ([string]::IsNullOrWhiteSpace($env:WHISPER_VENDOR_ROOT)) {
+    $defaultVendorRoot
+}
+else {
+    $env:WHISPER_VENDOR_ROOT
+}
+
+$vendorSourceState = Ensure-WhisperVendorRoot -VendorRoot $vendorRoot
+$vendorPatchFile = Join-Path $workerRoot "patches\whisper-vulkan-shader-gen-cmakelists.patch"
+$vendorPatchState = Ensure-WhisperLocalPatches -VendorRoot $vendorRoot -PatchFile $vendorPatchFile
 $buildDir = Join-Path $workerRoot "out\build\$Configuration"
 $publishDir = Join-Path $workerRoot "out\publish\win-x64"
 $nativeExe = Join-Path $buildDir "VoiceTranscription.NativeWorker.exe"
@@ -137,7 +211,7 @@ if (!(Test-Path $vsDevCmd)) {
 }
 
 if (!(Test-Path $vendorRoot)) {
-    throw "Vendored whisper.cpp root not found at '$vendorRoot'."
+    throw "whisper.cpp source root was not found at '$vendorRoot'."
 }
 
 if (!(Test-Path $sourceRoot)) {
@@ -151,6 +225,22 @@ if (!(Test-Path $whisperIncludeDir)) {
 if (!(Test-Path $ggmlIncludeDir)) {
     throw "ggml include directory not found at '$ggmlIncludeDir'."
 }
+
+$vendorBuildRevision = "unknown"
+$vendorGitDir = Join-Path $vendorRoot ".git"
+if (Test-Path $vendorGitDir) {
+    $vendorBuildRevision = (& git -C $vendorRoot rev-parse --short HEAD).Trim()
+    if ([string]::IsNullOrWhiteSpace($vendorBuildRevision)) {
+        $vendorBuildRevision = "unknown"
+    }
+}
+
+$vendorRootHashAlgorithm = [System.Security.Cryptography.SHA256]::Create()
+$vendorRootHashBytes = $vendorRootHashAlgorithm.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($vendorRoot))
+$vendorRootHash = ([System.BitConverter]::ToString($vendorRootHashBytes)).Replace("-", "").Substring(0, 12).ToLowerInvariant()
+$vendorBuildDir = Join-Path "C:\tmp\vt-whisper-build" "$Configuration-$vendorBuildRevision-$vendorRootHash"
+
+Write-Host "Using whisper.cpp source root '$vendorRoot' ($vendorSourceState, patch=$vendorPatchState, $WhisperVersion, rev=$vendorBuildRevision)."
 
 New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
 New-Item -ItemType Directory -Force -Path $publishDir | Out-Null

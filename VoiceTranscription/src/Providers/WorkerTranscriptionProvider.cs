@@ -19,6 +19,7 @@ namespace VoiceTranscription.Providers;
 /// Owns the external worker lifecycle and forwards transcription requests over a named pipe.
 /// </summary>
 internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
+    private const int ProfilingWarmupRequestCount = 3;
     private readonly TranscriptionConfigStore _configStore;
     private readonly ModelManager _modelManager;
     private readonly ManualLogSource _logger;
@@ -32,6 +33,7 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
     private WorkerStatusSnapshot _status;
     private bool _hasAttemptedAutoRestart;
     private int _activeRequestCount;
+    private int _profilingWarmupRemaining = ProfilingWarmupRequestCount;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WorkerTranscriptionProvider"/> class.
@@ -261,6 +263,8 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
 
             if (failureMessage != null) {
                 DisposeWorkerResources();
+            } else {
+                _profilingWarmupRemaining = ProfilingWarmupRequestCount;
             }
 
             _hasAttemptedAutoRestart = false;
@@ -297,7 +301,16 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
             ).ConfigureAwait(false);
             stopwatch.Stop();
             if (response.ProfilingSample != null) {
-                _profilingStore.Add(response.ProfilingSample.WithRoundTrip(stopwatch.Elapsed.TotalMilliseconds));
+                var profilingSample = response.ProfilingSample.WithRoundTrip(stopwatch.Elapsed.TotalMilliseconds);
+                if (requestKind != WorkerRequestKind.Ping) {
+                    var isSteadyState = _profilingWarmupRemaining <= 0;
+                    profilingSample = profilingSample.WithSteadyState(isSteadyState);
+                    if (_profilingWarmupRemaining > 0) {
+                        _profilingWarmupRemaining--;
+                    }
+                }
+
+                _profilingStore.Add(profilingSample);
             }
 
             if (response.Status == WorkerResponseStatus.Ok) {
@@ -423,7 +436,8 @@ internal sealed class WorkerTranscriptionProvider : ITranscriptionProvider {
             convertElapsedUs / 1000d,
             whisperElapsedUs / 1000d,
             textAssemblyElapsedUs / 1000d,
-            responseElapsedUs / 1000d
+            responseElapsedUs / 1000d,
+            isSteadyState: true
         );
 
         return new WorkerProfilingResponse(status, message, profilingSample);

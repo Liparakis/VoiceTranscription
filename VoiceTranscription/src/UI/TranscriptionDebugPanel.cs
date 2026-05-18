@@ -681,7 +681,7 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
 
             GUILayout.Label("Backend Profiling", _sectionStyle);
             GUILayout.Label(
-                "Live backend attribution for worker requests. This is not scheduler timing and should explain where the fixed latency floor actually lives.",
+                "Live backend attribution for worker requests. Aggregates exclude warmup requests so the numbers reflect steady-state behavior only.",
                 _mutedStyle
             );
             GUILayout.Space(8f);
@@ -691,7 +691,9 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                 "Overview",
                 () => {
                     DrawKeyValue("Backend", $"{status.RequestedBackend} -> {status.ActualBackend}");
-                    DrawKeyValue("Samples", snapshot.TotalSampleCount.ToString());
+                    DrawKeyValue("Captured Samples", snapshot.TotalSampleCount.ToString());
+                    DrawKeyValue("Steady-State Samples", snapshot.SteadyStateSampleCount.ToString());
+                    DrawKeyValue("Excluded Warmup", snapshot.ExcludedWarmupSampleCount.ToString());
                     DrawKeyValue("Latest Latency", FormatLatency(status.LastRequestLatencyMs, status.LastFinalLatencyMs));
                 }
             );

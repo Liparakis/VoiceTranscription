@@ -35,10 +35,22 @@ internal sealed class WorkerProfilingStore {
         }
 
         Array.Reverse(samples);
-        var requestKindRows = BuildRequestKindRows(samples);
-        var payloadBucketRows = BuildPayloadBucketRows(samples);
-        var stageBreakdown = BuildStageBreakdown(samples);
-        return new WorkerProfilingSnapshot(samples, requestKindRows, payloadBucketRows, stageBreakdown, totalSampleCount);
+        var steadyStateSamples = samples
+            .Where(sample => sample.IsSteadyState && sample.RequestKind != WorkerRequestKind.Ping)
+            .ToArray();
+        var excludedWarmupSampleCount = samples.Count(sample => !sample.IsSteadyState && sample.RequestKind != WorkerRequestKind.Ping);
+        var requestKindRows = BuildRequestKindRows(steadyStateSamples);
+        var payloadBucketRows = BuildPayloadBucketRows(steadyStateSamples);
+        var stageBreakdown = BuildStageBreakdown(steadyStateSamples);
+        return new WorkerProfilingSnapshot(
+            samples,
+            requestKindRows,
+            payloadBucketRows,
+            stageBreakdown,
+            totalSampleCount,
+            steadyStateSamples.Length,
+            excludedWarmupSampleCount
+        );
     }
 
     private static IReadOnlyList<WorkerProfilingAggregateRow> BuildRequestKindRows(

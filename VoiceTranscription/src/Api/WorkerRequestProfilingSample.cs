@@ -24,7 +24,8 @@ public sealed class WorkerRequestProfilingSample {
         double convertElapsedMs,
         double whisperElapsedMs,
         double textAssemblyElapsedMs,
-        double responseElapsedMs
+        double responseElapsedMs,
+        bool isSteadyState
     ) {
         OccurredAtUtc = occurredAtUtc;
         RequestKind = requestKind;
@@ -40,6 +41,7 @@ public sealed class WorkerRequestProfilingSample {
         WhisperElapsedMs = whisperElapsedMs;
         TextAssemblyElapsedMs = textAssemblyElapsedMs;
         ResponseElapsedMs = responseElapsedMs;
+        IsSteadyState = isSteadyState;
     }
 
     public DateTime OccurredAtUtc { get; }
@@ -70,6 +72,8 @@ public sealed class WorkerRequestProfilingSample {
 
     public double ResponseElapsedMs { get; }
 
+    public bool IsSteadyState { get; }
+
     /// <summary>
     /// Creates one copy of this sample with the supplied managed round-trip duration.
     /// </summary>
@@ -88,6 +92,29 @@ public sealed class WorkerRequestProfilingSample {
             ConvertElapsedMs,
             WhisperElapsedMs,
             TextAssemblyElapsedMs,
-            ResponseElapsedMs
+            ResponseElapsedMs,
+            IsSteadyState
+        );
+
+    /// <summary>
+    /// Creates one copy of this sample with the supplied steady-state classification.
+    /// </summary>
+    public WorkerRequestProfilingSample WithSteadyState(bool isSteadyState) =>
+        new(
+            OccurredAtUtc,
+            RequestKind,
+            Backend,
+            PcmBytes,
+            SampleRate,
+            Channels,
+            OutputSampleCount,
+            RoundTripElapsedMs,
+            NativeTotalElapsedMs,
+            ReadElapsedMs,
+            ConvertElapsedMs,
+            WhisperElapsedMs,
+            TextAssemblyElapsedMs,
+            ResponseElapsedMs,
+            isSteadyState
         );
 }
