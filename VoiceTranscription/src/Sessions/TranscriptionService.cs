@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using BepInEx.Logging;
-using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api;
 using VoiceTranscription.Api.Config;
 using VoiceTranscription.Api.Events;
 using VoiceTranscription.Api.Models;
@@ -125,7 +125,7 @@ internal sealed class TranscriptionService : ITranscriptionService {
     /// </summary>
     public void PublishSessionEnded(TranscriptSessionEndedEvent eventArgs, TranscriptSessionSnapshot snapshot) {
         Volatile.Write(ref _activeSession, null);
-        if (!snapshot.WasDiscarded) {
+        if (!snapshot.Context.WasDiscarded) {
             _historyStore.Add(snapshot);
         }
 

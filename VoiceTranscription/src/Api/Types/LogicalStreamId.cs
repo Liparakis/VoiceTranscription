@@ -1,6 +1,6 @@
 using System;
 
-namespace VoiceTranscription.Api.Types;
+namespace VoiceTranscription.Api;
 
 /// <summary>
 /// Identifies one logical speech stream that may contain multiple finalized chunks.

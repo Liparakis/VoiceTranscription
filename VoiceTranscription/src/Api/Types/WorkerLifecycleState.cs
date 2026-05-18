@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api.Types;
+namespace VoiceTranscription.Api;
 
 /// <summary>
 /// Describes the current lifecycle state of the external transcription worker.

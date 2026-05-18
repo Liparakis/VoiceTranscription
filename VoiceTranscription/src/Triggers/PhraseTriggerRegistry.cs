@@ -4,7 +4,6 @@ using System.Threading;
 using VoiceTranscription.Api.Events;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Api.Triggers;
-using VoiceTranscription.Api.Types;
 using VoiceTranscription.Utilities;
 
 namespace VoiceTranscription.Triggers;

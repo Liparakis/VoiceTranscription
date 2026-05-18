@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api;
 using VoiceTranscription.Api.Events;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Buffers;
@@ -50,12 +50,12 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// <summary>
     /// Gets the coarse transcription source for this logical stream.
     /// </summary>
-    public TranscriptionSource Source { get; }
+    private TranscriptionSource Source { get; }
 
     /// <summary>
     /// Gets the structured source context for this logical stream.
     /// </summary>
-    public TranscriptionSourceContext SourceContext { get; }
+    private TranscriptionSourceContext SourceContext { get; }
 
     /// <summary>
     /// Gets the stable logical stream identifier.
@@ -468,20 +468,24 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// </summary>
     public TranscriptSessionSnapshot CreateSnapshot(bool isActive, bool wasDiscarded, DateTime? endedAtUtc) {
         return new TranscriptSessionSnapshot(
-            SessionId,
-            LogicalStreamId,
-            StartedAtUtc,
-            endedAtUtc,
-            isActive,
-            wasDiscarded,
-            Source,
-            SourceContext,
-            Language,
-            FinalText,
-            LatestPartialText,
-            CurrentChunkIndex,
-            FinalizedChunkCount,
-            _segments.ToArray()
+            new TranscriptSessionContext(
+                SessionId,
+                LogicalStreamId,
+                StartedAtUtc,
+                endedAtUtc,
+                isActive,
+                wasDiscarded,
+                Source,
+                SourceContext,
+                Language
+            ),
+            new TranscriptSessionTextState(
+                FinalText,
+                LatestPartialText,
+                CurrentChunkIndex,
+                FinalizedChunkCount,
+                _segments.ToArray()
+            )
         );
     }
 

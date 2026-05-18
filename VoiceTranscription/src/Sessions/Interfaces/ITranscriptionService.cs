@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
+using VoiceTranscription.Api;
 using VoiceTranscription.Api.Config;
 using VoiceTranscription.Api.Events;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Api.Triggers;
-using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.Sessions.Interfaces;
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using BepInEx.Logging;
 using UnityEngine;
-using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.ModelManagement;

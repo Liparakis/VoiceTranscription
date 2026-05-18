@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using BepInEx.Logging;
-using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.ModelManagement;

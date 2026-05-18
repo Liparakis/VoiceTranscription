@@ -1,8 +1,8 @@
 using System;
 using System.Buffers;
 using SsmpVoiceChat.Common;
+using VoiceTranscription.Api;
 using VoiceTranscription.Api.Models;
-using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.Pipeline;
 

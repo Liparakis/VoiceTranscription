@@ -3,6 +3,7 @@ namespace VoiceTranscription.Api.Models;
 /// <summary>
 /// Groups transcript text and chunk/finality metadata shared by transcript events.
 /// </summary>
+// ReSharper disable UnusedAutoPropertyAccessor.Global
 public sealed class TranscriptTextContext {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptTextContext"/> class.

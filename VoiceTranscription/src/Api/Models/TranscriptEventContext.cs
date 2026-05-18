@@ -1,6 +1,6 @@
 using System;
-using VoiceTranscription.Api.Types;
 
+// ReSharper disable UnusedAutoPropertyAccessor.Global
 namespace VoiceTranscription.Api.Models;
 
 /// <summary>

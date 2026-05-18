@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api.Types {
+namespace VoiceTranscription.Api {
     /// <summary>
     /// Selects the preferred transcription backend for the external worker.
     /// </summary>

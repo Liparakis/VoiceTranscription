@@ -1,6 +1,6 @@
 using BepInEx.Logging;
+using VoiceTranscription.Api;
 using VoiceTranscription.Api.Events;
-using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.Harness;
 

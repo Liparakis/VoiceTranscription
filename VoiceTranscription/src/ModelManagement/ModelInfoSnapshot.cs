@@ -1,4 +1,4 @@
-using VoiceTranscription.Api.Types;
+using VoiceTranscription.Api;
 
 namespace VoiceTranscription.ModelManagement;
 

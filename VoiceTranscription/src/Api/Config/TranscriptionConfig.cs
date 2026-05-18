@@ -1,5 +1,3 @@
-using VoiceTranscription.Api.Types;
-
 namespace VoiceTranscription.Api.Config;
 
 /// <summary>

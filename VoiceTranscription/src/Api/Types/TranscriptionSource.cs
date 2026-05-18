@@ -1,4 +1,4 @@
-namespace VoiceTranscription.Api.Types;
+namespace VoiceTranscription.Api;
 
 /// <summary>
 /// Identifies the source of transcribed audio.

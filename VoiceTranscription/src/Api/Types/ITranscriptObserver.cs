@@ -1,6 +1,6 @@
 using VoiceTranscription.Api.Events;
 
-namespace VoiceTranscription.Api.Types;
+namespace VoiceTranscription.Api;
 
 /// <summary>
 /// Receives read-only transcript lifecycle events from the transcription service.

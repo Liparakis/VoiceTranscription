@@ -1,5 +1,6 @@
-using VoiceTranscription.Api.Types;
 
+
+// ReSharper disable UnusedAutoPropertyAccessor.Global
 namespace VoiceTranscription.Api.Models;
 
 /// <summary>
@@ -41,13 +42,10 @@ public sealed class TranscriptionSourceContext {
     /// <summary>
     /// Gets the consumer-facing display label for this source.
     /// </summary>
-    ///
-    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public string DisplayLabel { get; }
 
     /// <summary>
     /// Gets the optional stable speaker identifier.
     /// </summary>
-    // ReSharper disable once UnusedAutoPropertyAccessor.Global
     public string? SpeakerId { get; }
 }
