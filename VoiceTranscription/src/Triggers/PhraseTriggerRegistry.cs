@@ -1,9 +1,10 @@
 using System;
 using System.Text.RegularExpressions;
 using System.Threading;
-using VoiceTranscription.Api.Types;
 using VoiceTranscription.Api.Events;
+using VoiceTranscription.Api.Models;
 using VoiceTranscription.Api.Triggers;
+using VoiceTranscription.Api.Types;
 using VoiceTranscription.Utilities;
 
 namespace VoiceTranscription.Triggers;
@@ -26,36 +27,33 @@ internal sealed class PhraseTriggerRegistry {
 
     /// <summary>
     /// Registers a phrase trigger definition and returns a stable handle for later removal.
-    /// Thread-safe via a CAS spin loop: builds a new array each attempt and swaps it in
-    /// only if the reference has not changed since the snapshot was taken.
     /// </summary>
     public PhraseTriggerHandle Register(PhraseTriggerDefinition definition) {
         var handle = new PhraseTriggerHandle(Interlocked.Increment(ref _nextHandleValue));
-        var entry = new Entry(handle, definition);
+        AddEntry(new Entry(handle, definition, callback: null));
+        return handle;
+    }
 
-        while (true) {
-            var current = Volatile.Read(ref _entries);
-            var updated = new Entry[current.Length + 1];
-            Array.Copy(current, updated, current.Length);
-            updated[current.Length] = entry;
-
-            if (Interlocked.CompareExchange(ref _entries, updated, current) == current) {
-                return handle;
-            }
+    /// <summary>
+    /// Registers a phrase trigger definition with a direct callback.
+    /// </summary>
+    public IDisposable Register(PhraseTriggerDefinition definition, Action<PhraseMatchedEvent> callback) {
+        if (callback == null) {
+            throw new ArgumentNullException(nameof(callback));
         }
+
+        var handle = new PhraseTriggerHandle(Interlocked.Increment(ref _nextHandleValue));
+        AddEntry(new Entry(handle, definition, callback));
+        return new RegisteredRoute(this, handle);
     }
 
     /// <summary>
     /// Removes the entry associated with <paramref name="handle"/>, if it exists.
-    /// Thread-safe via a CAS spin loop. Concurrent unregistration of the same handle
-    /// is safe: the second attempt will find no matching index and exit immediately.
     /// </summary>
     public void Unregister(PhraseTriggerHandle handle) {
         while (true) {
             var current = Volatile.Read(ref _entries);
             var index = Array.FindIndex(current, entry => entry.Handle == handle);
-
-            // Handle was already removed or never registered — nothing to do.
             if (index < 0) {
                 return;
             }
@@ -69,7 +67,6 @@ internal sealed class PhraseTriggerRegistry {
                 Array.Copy(current, index + 1, updated, index, current.Length - index - 1);
             }
 
-            // If another thread modified _entries between our read and now, retry.
             if (Interlocked.CompareExchange(ref _entries, updated, current) == current) {
                 return;
             }
@@ -77,85 +74,78 @@ internal sealed class PhraseTriggerRegistry {
     }
 
     /// <summary>
-    /// Evaluates <paramref name="text"/> against all registered triggers and returns
-    /// every trigger that matched. Returns an empty array if there are no entries or
-    /// the input is empty.
-    /// <para>
-    /// <paramref name="text"/> is normalized to a comparison form once and reused
-    /// across all entries to avoid redundant allocations per entry.
-    /// The result array is pre-allocated to the entry count (worst case) and sliced
-    /// down to the actual match count, producing at most one allocation per call.
-    /// </para>
+    /// Evaluates transcript text against all registered triggers.
     /// </summary>
     public PhraseMatchedEvent[] Evaluate(
-        TranscriptSessionId sessionId,
-        LogicalStreamId logicalStreamId,
+        TranscriptEventContext eventContext,
         string text,
-        bool isFinal,
-        DateTime occurredAtUtc
+        string normalizedText,
+        int chunkIndex,
+        bool isFinal
     ) {
         var entries = Volatile.Read(ref _entries);
-        if (entries.Length == 0 || string.IsNullOrEmpty(text)) {
+        if (entries.Length == 0 || (string.IsNullOrEmpty(text) && string.IsNullOrEmpty(normalizedText))) {
             return [];
         }
 
-        // Normalize once here; entries that are case-insensitive will use this
-        // pre-lowercased form instead of recomputing it per entry.
-        var comparisonText = TextNormalizer.ToComparisonText(text);
-
-        // Pre-allocate to worst case (all entries match) to avoid per-match resizing.
+        var rawComparisonText = TextNormalizer.ToComparisonText(text);
+        var normalizedComparisonText = TextNormalizer.ToComparisonText(normalizedText);
         var matches = new PhraseMatchedEvent[entries.Length];
         var count = 0;
 
         foreach (var entry in entries) {
-            // Skip entries whose fire conditions do not match the finality of this transcript.
-            if (isFinal && !entry.Definition.FireOnFinal) continue;
-            if (!isFinal && !entry.Definition.FireOnPartial) continue;
+            switch (isFinal) {
+                case true when !entry.Definition.FireOnFinal:
+                case false when !entry.Definition.FireOnPartial:
+                    continue;
+            }
 
-            var matchedPhrase = entry.TryMatch(text, comparisonText);
-            if (matchedPhrase == null) continue;
+            if (!entry.Definition.SourceFilter.Matches(eventContext.SourceContext)) continue;
 
-            matches[count++] = new PhraseMatchedEvent(
-                sessionId,
-                logicalStreamId,
-                occurredAtUtc,
+            var matchResult = entry.TryMatch(text, normalizedText, rawComparisonText, normalizedComparisonText);
+            if (!matchResult.HasValue) continue;
+
+            var matchEvent = new PhraseMatchedEvent(
+                eventContext,
+                new TranscriptTextContext(text, normalizedText, isFinal, chunkIndex, sequence: 0),
                 entry.Handle,
                 entry.Definition.Id,
-                matchedPhrase,
-                text,
-                isFinal
+                matchResult.Value.MatchedPhrase,
+                matchResult.Value.ScorePercent
             );
+            matches[count++] = matchEvent;
+            entry.Invoke(matchEvent);
         }
 
-        // Return the full array if every slot was used; otherwise slice to actual count.
         return count == entries.Length ? matches : matches[..count];
     }
 
-    /// <summary>
-    /// Represents a single registered trigger, pre-processing phrases and regexes at
-    /// construction time so <see cref="TryMatch"/> remains allocation-free on the hot path.
-    /// </summary>
+    private void AddEntry(Entry entry) {
+        while (true) {
+            var current = Volatile.Read(ref _entries);
+            var updated = new Entry[current.Length + 1];
+            Array.Copy(current, updated, current.Length);
+            updated[current.Length] = entry;
+
+            if (Interlocked.CompareExchange(ref _entries, updated, current) == current) {
+                return;
+            }
+        }
+    }
+
     private sealed class Entry {
-        /// <summary>
-        /// Compiled regexes built from <see cref="PhraseTriggerDefinition.Phrases"/> when
-        /// <see cref="PhraseTriggerDefinition.MatchMode"/> is <see cref="PhraseMatchMode.Regex"/>.
-        /// Null for all other match modes.
-        /// </summary>
         private readonly Regex[]? _regexes;
-
-        /// <summary>
-        /// Normalized phrase strings used for <see cref="PhraseMatchMode.Exact"/> and
-        /// <see cref="PhraseMatchMode.Contains"/> matching. Already lowercased if the
-        /// definition is case-insensitive, so no runtime normalization is needed during matching.
-        /// </summary>
         private readonly string[] _phrases;
+        private readonly Action<PhraseMatchedEvent>? _callback;
 
-        /// <summary>
-        /// Initializes the entry, pre-normalizing phrases and pre-compiling regexes.
-        /// </summary>
-        public Entry(PhraseTriggerHandle handle, PhraseTriggerDefinition definition) {
+        public Entry(
+            PhraseTriggerHandle handle,
+            PhraseTriggerDefinition definition,
+            Action<PhraseMatchedEvent>? callback
+        ) {
             Handle = handle;
             Definition = definition;
+            _callback = callback;
             _phrases = NormalizePhrases(definition);
 
             if (definition.MatchMode != PhraseMatchMode.Regex) {
@@ -165,60 +155,74 @@ internal sealed class PhraseTriggerRegistry {
             var options = definition.CaseSensitive
                 ? RegexOptions.Compiled
                 : RegexOptions.Compiled | RegexOptions.IgnoreCase;
-
             _regexes = Array.ConvertAll(definition.Phrases, phrase => new Regex(phrase, options));
         }
 
-        /// <summary>
-        /// The stable identifier returned to the caller when this trigger was registered.
-        /// </summary>
         public PhraseTriggerHandle Handle { get; }
 
-        /// <summary>
-        /// The original trigger definition, including match mode, fire conditions, and phrase list.
-        /// </summary>
         public PhraseTriggerDefinition Definition { get; }
 
-        /// <summary>
-        /// Attempts to match <paramref name="text"/> against this entry's phrases or regexes.
-        /// Returns the matched phrase or pattern value on success, or <c>null</c> if no match.
-        /// <para>
-        /// <paramref name="comparisonText"/> is the pre-lowercased form of <paramref name="text"/>,
-        /// computed once by the caller and reused here to avoid redundant normalization per entry.
-        /// </para>
-        /// </summary>
-        public string? TryMatch(string text, string comparisonText) {
-            if (Definition.MatchMode == PhraseMatchMode.Regex) {
-                if (_regexes == null) return null;
+        public void Invoke(PhraseMatchedEvent matchEvent) => _callback?.Invoke(matchEvent);
 
-                foreach (var regex in _regexes) {
-                    var match = regex.Match(text);
-                    if (match.Success) return match.Value;
+        public MatchResult? TryMatch(
+            string rawText,
+            string normalizedText,
+            string rawComparisonText,
+            string normalizedComparisonText
+        ) {
+            var candidateText = Definition.TextKind == TranscriptTextKind.Raw ? rawText : normalizedText;
+            var candidateComparisonText = Definition.TextKind == TranscriptTextKind.Raw
+                ? rawComparisonText
+                : normalizedComparisonText;
+
+            switch (Definition.MatchMode) {
+                case PhraseMatchMode.Regex when _regexes == null:
+                    return null;
+                case PhraseMatchMode.Regex: {
+                    foreach (var regex in _regexes) {
+                        var match = regex.Match(candidateText);
+                        if (match.Success) return new MatchResult(match.Value, 100);
+                    }
+
+                    return null;
                 }
-
-                return null;
+                case PhraseMatchMode.Fuzzy:
+                    return TryFuzzyMatch(candidateText, candidateComparisonText);
             }
 
-            // Use the pre-lowercased comparison form for case-insensitive definitions;
-            // raw text for case-sensitive ones. _phrases was normalized to match at construction.
-            var candidate = Definition.CaseSensitive ? text : comparisonText;
-
-            // Hoist the MatchMode check outside the loop — it is constant per entry.
+            var candidate = Definition.CaseSensitive ? candidateText : candidateComparisonText;
             var isExact = Definition.MatchMode == PhraseMatchMode.Exact;
             foreach (var phrase in _phrases) {
                 if (isExact ? candidate == phrase : candidate.Contains(phrase)) {
-                    return phrase;
+                    return new MatchResult(phrase, 100);
                 }
             }
 
             return null;
         }
 
-        /// <summary>
-        /// Normalizes each phrase in <paramref name="definition"/> at construction time.
-        /// Case-insensitive definitions are lowercased here so matching never needs to
-        /// allocate or transform strings at evaluation time.
-        /// </summary>
+        private MatchResult? TryFuzzyMatch(string candidateText, string candidateComparisonText) {
+            var candidate = Definition.CaseSensitive ? candidateText : candidateComparisonText;
+            var bestScore = 0;
+            string? bestPhrase = null;
+
+            foreach (var phrase in _phrases) {
+                var score = ComputeSimilarityPercent(candidate, phrase);
+                if (score <= bestScore) {
+                    continue;
+                }
+
+                bestScore = score;
+                bestPhrase = phrase;
+            }
+
+            if (bestPhrase == null || bestScore < Definition.FuzzyThresholdPercent) {
+                return null;
+            }
+
+            return new MatchResult(bestPhrase, bestScore);
+        }
+
         private static string[] NormalizePhrases(PhraseTriggerDefinition definition) {
             var phrases = new string[definition.Phrases.Length];
             for (var index = 0; index < definition.Phrases.Length; index++) {
@@ -229,5 +233,69 @@ internal sealed class PhraseTriggerRegistry {
 
             return phrases;
         }
+
+        private static int ComputeSimilarityPercent(string candidate, string phrase) {
+            if (string.IsNullOrEmpty(candidate) || string.IsNullOrEmpty(phrase)) {
+                return 0;
+            }
+
+            var distance = ComputeLevenshteinDistance(candidate, phrase);
+            var basis = Math.Max(candidate.Length, phrase.Length);
+            return Math.Max(0, 100 - (int) Math.Round(distance * 100d / basis));
+        }
+
+        private static int ComputeLevenshteinDistance(string left, string right) {
+            var previous = new int[right.Length + 1];
+            var current = new int[right.Length + 1];
+
+            for (var index = 0; index <= right.Length; index++) {
+                previous[index] = index;
+            }
+
+            for (var row = 1; row <= left.Length; row++) {
+                current[0] = row;
+                for (var column = 1; column <= right.Length; column++) {
+                    var substitutionCost = left[row - 1] == right[column - 1] ? 0 : 1;
+                    current[column] = Math.Min(
+                        Math.Min(current[column - 1] + 1, previous[column] + 1),
+                        previous[column - 1] + substitutionCost
+                    );
+                }
+
+                (previous, current) = (current, previous);
+            }
+
+            return previous[right.Length];
+        }
+    }
+
+    private sealed class RegisteredRoute : IDisposable {
+        private readonly PhraseTriggerRegistry _registry;
+        private readonly PhraseTriggerHandle _handle;
+        private int _disposed;
+
+        public RegisteredRoute(PhraseTriggerRegistry registry, PhraseTriggerHandle handle) {
+            _registry = registry;
+            _handle = handle;
+        }
+
+        public void Dispose() {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) {
+                return;
+            }
+
+            _registry.Unregister(_handle);
+        }
+    }
+
+    private readonly struct MatchResult {
+        public MatchResult(string matchedPhrase, int scorePercent) {
+            MatchedPhrase = matchedPhrase;
+            ScorePercent = scorePercent;
+        }
+
+        public string MatchedPhrase { get; }
+
+        public int ScorePercent { get; }
     }
 }

@@ -1,7 +1,7 @@
 using System;
-using VoiceTranscription.Api.Types;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Api.Triggers;
+using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.Api.Events;
 
@@ -12,26 +12,15 @@ public abstract class TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionEvent"/> class.
     /// </summary>
-    protected TranscriptSessionEvent(TranscriptSessionId sessionId, LogicalStreamId logicalStreamId, DateTime receivedAtUtc) {
-        SessionId = sessionId;
-        LogicalStreamId = logicalStreamId;
-        ReceivedAtUtc = receivedAtUtc;
+    protected TranscriptSessionEvent(TranscriptEventContext context) {
+        Context = context;
     }
 
     /// <summary>
-    /// Gets the session identifier.
+    /// Gets the shared event context.
     /// </summary>
-    public TranscriptSessionId SessionId { get; }
+    public TranscriptEventContext Context { get; }
 
-    /// <summary>
-    /// Gets the stable logical stream identifier for this event.
-    /// </summary>
-    public LogicalStreamId LogicalStreamId { get; }
-
-    /// <summary>
-    /// Gets the UTC event timestamp.
-    /// </summary>
-    public DateTime ReceivedAtUtc { get; }
 }
 
 /// <summary>
@@ -41,22 +30,10 @@ public sealed class TranscriptSessionStartedEvent : TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionStartedEvent"/> class.
     /// </summary>
-    public TranscriptSessionStartedEvent(
-        TranscriptSessionId sessionId,
-        LogicalStreamId logicalStreamId,
-        DateTime receivedAtUtc,
-        TranscriptionSource source,
-        string language
-    )
-        : base(sessionId, logicalStreamId, receivedAtUtc) {
-        Source = source;
+    public TranscriptSessionStartedEvent(TranscriptEventContext context, string language)
+        : base(context) {
         Language = language;
     }
-
-    /// <summary>
-    /// Gets the audio source for the session.
-    /// </summary>
-    public TranscriptionSource Source { get; }
 
     /// <summary>
     /// Gets the configured language tag.
@@ -71,34 +48,16 @@ public sealed class TranscriptPartialEvent : TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptPartialEvent"/> class.
     /// </summary>
-    public TranscriptPartialEvent(
-        TranscriptSessionId sessionId,
-        LogicalStreamId logicalStreamId,
-        DateTime receivedAtUtc,
-        string text,
-        string normalizedText,
-        int sequence
-    )
-        : base(sessionId, logicalStreamId, receivedAtUtc) {
-        Text = text;
-        NormalizedText = normalizedText;
-        Sequence = sequence;
+    public TranscriptPartialEvent(TranscriptEventContext context, TranscriptTextContext textContext)
+        : base(context) {
+        TextContext = textContext;
     }
 
     /// <summary>
-    /// Gets the transcript text.
+    /// Gets the shared text context for this transcript update.
     /// </summary>
-    public string Text { get; }
+    public TranscriptTextContext TextContext { get; }
 
-    /// <summary>
-    /// Gets the normalized transcript text.
-    /// </summary>
-    public string NormalizedText { get; }
-
-    /// <summary>
-    /// Gets the per-session sequence number.
-    /// </summary>
-    public int Sequence { get; }
 }
 
 /// <summary>
@@ -109,44 +68,21 @@ public sealed class TranscriptFinalEvent : TranscriptSessionEvent {
     /// Initializes a new instance of the <see cref="TranscriptFinalEvent"/> class.
     /// </summary>
     public TranscriptFinalEvent(
-        TranscriptSessionId sessionId,
-        LogicalStreamId logicalStreamId,
-        DateTime receivedAtUtc,
-        string text,
-        string normalizedText,
-        int sequence,
-        int chunkIndex,
+        TranscriptEventContext context,
+        TranscriptTextContext textContext,
         bool isChunkFinal,
         bool isStreamFinal
     )
-        : base(sessionId, logicalStreamId, receivedAtUtc) {
-        Text = text;
-        NormalizedText = normalizedText;
-        Sequence = sequence;
-        ChunkIndex = chunkIndex;
+        : base(context) {
+        TextContext = textContext;
         IsChunkFinal = isChunkFinal;
         IsStreamFinal = isStreamFinal;
     }
 
     /// <summary>
-    /// Gets the transcript text.
+    /// Gets the shared text context for this transcript update.
     /// </summary>
-    public string Text { get; }
-
-    /// <summary>
-    /// Gets the normalized transcript text.
-    /// </summary>
-    public string NormalizedText { get; }
-
-    /// <summary>
-    /// Gets the per-session sequence number.
-    /// </summary>
-    public int Sequence { get; }
-
-    /// <summary>
-    /// Gets the chunk index that produced this final event.
-    /// </summary>
-    public int ChunkIndex { get; }
+    public TranscriptTextContext TextContext { get; }
 
     /// <summary>
     /// Gets a value indicating whether this final closed one chunk.
@@ -166,14 +102,8 @@ public sealed class TranscriptSessionEndedEvent : TranscriptSessionEvent {
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptSessionEndedEvent"/> class.
     /// </summary>
-    public TranscriptSessionEndedEvent(
-        TranscriptSessionId sessionId,
-        LogicalStreamId logicalStreamId,
-        DateTime receivedAtUtc,
-        string finalText,
-        bool wasDiscarded
-    )
-        : base(sessionId, logicalStreamId, receivedAtUtc) {
+    public TranscriptSessionEndedEvent(TranscriptEventContext context, string finalText, bool wasDiscarded)
+        : base(context) {
         FinalText = finalText;
         WasDiscarded = wasDiscarded;
     }
@@ -197,22 +127,25 @@ public sealed class PhraseMatchedEvent : TranscriptSessionEvent {
     /// Initializes a new instance of the <see cref="PhraseMatchedEvent"/> class.
     /// </summary>
     public PhraseMatchedEvent(
-        TranscriptSessionId sessionId,
-        LogicalStreamId logicalStreamId,
-        DateTime receivedAtUtc,
+        TranscriptEventContext context,
+        TranscriptTextContext textContext,
         PhraseTriggerHandle handle,
         string triggerId,
         string matchedPhrase,
-        string text,
-        bool isFinal
+        int scorePercent
     )
-        : base(sessionId, logicalStreamId, receivedAtUtc) {
+        : base(context) {
+        TextContext = textContext;
         Handle = handle;
         TriggerId = triggerId;
         MatchedPhrase = matchedPhrase;
-        Text = text;
-        IsFinal = isFinal;
+        ScorePercent = scorePercent;
     }
+
+    /// <summary>
+    /// Gets the shared text context for the matched transcript.
+    /// </summary>
+    public TranscriptTextContext TextContext { get; }
 
     /// <summary>
     /// Gets the trigger handle.
@@ -230,14 +163,9 @@ public sealed class PhraseMatchedEvent : TranscriptSessionEvent {
     public string MatchedPhrase { get; }
 
     /// <summary>
-    /// Gets the transcript text that produced the match.
+    /// Gets the approximate match score as a whole-number percentage.
     /// </summary>
-    public string Text { get; }
-
-    /// <summary>
-    /// Gets a value indicating whether the match came from a final result.
-    /// </summary>
-    public bool IsFinal { get; }
+    public int ScorePercent { get; }
 }
 
 /// <summary>

@@ -1,15 +1,15 @@
 using BepInEx.Logging;
-using VoiceTranscription.Api;
 using VoiceTranscription.Api.Events;
-using VoiceTranscription.Harness.Interfaces;
+using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.Harness;
 
 /// <summary>
 /// Simple built-in harness that logs transcription activity to the BepInEx console.
 /// </summary>
-internal sealed class ConsoleTranscriptionHarness : ITranscriptionObserver {
+internal sealed class ConsoleTranscriptionHarness : ITranscriptObserver {
     private readonly ManualLogSource _logger;
+    private string? _lastStatusLog;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ConsoleTranscriptionHarness"/> class.
@@ -18,54 +18,54 @@ internal sealed class ConsoleTranscriptionHarness : ITranscriptionObserver {
         _logger = logger;
     }
 
-    /// <inheritdoc />
+    /// <inheritdoc/>
     public void OnSessionStarted(TranscriptSessionStartedEvent eventArgs) {
         _logger.LogInfo(
-            $"[Harness] Session {eventArgs.SessionId} stream={eventArgs.LogicalStreamId} " +
-            $"started ({eventArgs.Source}, {eventArgs.Language})."
+            $"[Harness] Session {eventArgs.Context.SessionId} stream={eventArgs.Context.LogicalStreamId} " +
+            $"started ({eventArgs.Context.Source}, {eventArgs.Language})."
         );
     }
 
-    /// <inheritdoc />
+    /// <inheritdoc/>
     public void OnPartialResult(TranscriptPartialEvent eventArgs) {
-        _logger.LogInfo($"[Harness] Partial #{eventArgs.Sequence}: {eventArgs.Text}");
+        _logger.LogInfo($"[Harness] Partial #{eventArgs.TextContext.Sequence}: {eventArgs.TextContext.Text}");
     }
 
-    /// <inheritdoc />
+    /// <inheritdoc/>
     public void OnFinalResult(TranscriptFinalEvent eventArgs) {
         _logger.LogInfo(
-            $"[Harness] Final #{eventArgs.Sequence} stream={eventArgs.LogicalStreamId} " +
-            $"chunk={eventArgs.ChunkIndex} chunkFinal={eventArgs.IsChunkFinal} " +
-            $"streamFinal={eventArgs.IsStreamFinal}: {eventArgs.Text}"
+            $"[Harness] Final #{eventArgs.TextContext.Sequence} stream={eventArgs.Context.LogicalStreamId} " +
+            $"chunk={eventArgs.TextContext.ChunkIndex} chunkFinal={eventArgs.IsChunkFinal} " +
+            $"streamFinal={eventArgs.IsStreamFinal}: {eventArgs.TextContext.Text}"
         );
     }
 
-    /// <inheritdoc />
+    /// <inheritdoc/>
     public void OnSessionEnded(TranscriptSessionEndedEvent eventArgs) {
         if (eventArgs.WasDiscarded) {
-            _logger.LogDebug($"[Harness] Session {eventArgs.SessionId} stream={eventArgs.LogicalStreamId} discarded.");
+            _logger.LogDebug(
+                $"[Harness] Session {eventArgs.Context.SessionId} stream={eventArgs.Context.LogicalStreamId} discarded."
+            );
             return;
         }
 
         _logger.LogInfo(
-            $"[Harness] Session {eventArgs.SessionId} stream={eventArgs.LogicalStreamId} " +
+            $"[Harness] Session {eventArgs.Context.SessionId} stream={eventArgs.Context.LogicalStreamId} " +
             $"completed. Final text: {eventArgs.FinalText}"
         );
     }
 
-    /// <inheritdoc />
+    /// <inheritdoc/>
     public void OnPhraseMatched(PhraseMatchedEvent eventArgs) {
         _logger.LogInfo($"[Harness] Phrase trigger '{eventArgs.TriggerId}' matched '{eventArgs.MatchedPhrase}'.");
     }
 
-    /// <inheritdoc />
+    /// <inheritdoc/>
     public void OnEngineError(TranscriptionErrorEvent eventArgs) {
         _logger.LogWarning($"[Harness] Engine error: {eventArgs.Message}");
     }
 
-    private string? _lastStatusLog;
-
-    /// <inheritdoc />
+    /// <inheritdoc/>
     public void OnWorkerStatusChanged(WorkerStatusChangedEvent eventArgs) {
         var snapshot = eventArgs.Snapshot;
         var details = $"state={snapshot.State}, model={snapshot.ActiveModelPreset}, backend={snapshot.ActualBackend}";

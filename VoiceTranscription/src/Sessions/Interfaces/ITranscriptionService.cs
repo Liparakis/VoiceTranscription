@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using VoiceTranscription.Api;
 using VoiceTranscription.Api.Config;
+using VoiceTranscription.Api.Events;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Api.Triggers;
-using VoiceTranscription.Harness.Interfaces;
+using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.Sessions.Interfaces;
 
@@ -40,12 +40,17 @@ public interface ITranscriptionService {
     /// <summary>
     /// Registers an observer for transcription events.
     /// </summary>
-    IDisposable Subscribe(ITranscriptionObserver observer);
+    IDisposable Subscribe(ITranscriptObserver observer);
 
     /// <summary>
     /// Registers a phrase trigger.
     /// </summary>
     PhraseTriggerHandle RegisterPhraseTrigger(PhraseTriggerDefinition definition);
+
+    /// <summary>
+    /// Registers a phrase trigger and invokes the callback whenever it matches.
+    /// </summary>
+    IDisposable RegisterPhraseTrigger(PhraseTriggerDefinition definition, Action<PhraseMatchedEvent> callback);
 
     /// <summary>
     /// Unregisters a phrase trigger if it is currently present.

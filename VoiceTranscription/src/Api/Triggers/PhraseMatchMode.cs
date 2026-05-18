@@ -17,5 +17,10 @@ public enum PhraseMatchMode {
     /// <summary>
     /// Uses a regular expression phrase.
     /// </summary>
-    Regex
+    Regex,
+
+    /// <summary>
+    /// Uses approximate string similarity against one configured phrase.
+    /// </summary>
+    Fuzzy
 }

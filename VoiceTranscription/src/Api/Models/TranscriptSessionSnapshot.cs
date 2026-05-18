@@ -19,6 +19,7 @@ public sealed class TranscriptSessionSnapshot {
         bool isActive,
         bool wasDiscarded,
         TranscriptionSource source,
+        TranscriptionSourceContext sourceContext,
         string language,
         string finalText,
         string latestPartialText,
@@ -33,6 +34,7 @@ public sealed class TranscriptSessionSnapshot {
         IsActive = isActive;
         WasDiscarded = wasDiscarded;
         Source = source;
+        SourceContext = sourceContext;
         Language = language;
         FinalText = finalText;
         LatestPartialText = latestPartialText;
@@ -75,6 +77,11 @@ public sealed class TranscriptSessionSnapshot {
     /// Gets the transcription source.
     /// </summary>
     public TranscriptionSource Source { get; }
+
+    /// <summary>
+    /// Gets the structured source context.
+    /// </summary>
+    public TranscriptionSourceContext SourceContext { get; }
 
     /// <summary>
     /// Gets the configured language tag for the session.

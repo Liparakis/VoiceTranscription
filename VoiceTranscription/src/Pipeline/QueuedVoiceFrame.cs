@@ -1,6 +1,8 @@
 using System;
 using System.Buffers;
 using SsmpVoiceChat.Common;
+using VoiceTranscription.Api.Models;
+using VoiceTranscription.Api.Types;
 
 namespace VoiceTranscription.Pipeline;
 
@@ -14,6 +16,8 @@ internal sealed class QueuedVoiceFrame : IDisposable {
     private QueuedVoiceFrame(
         byte[] buffer,
         int length,
+        TranscriptionSource transcriptionSource,
+        TranscriptionSourceContext sourceContext,
         bool hasSpeech,
         int sampleRate,
         byte channels,
@@ -22,6 +26,8 @@ internal sealed class QueuedVoiceFrame : IDisposable {
     ) {
         _buffer = buffer;
         Length = length;
+        Source = transcriptionSource;
+        SourceContext = sourceContext;
         HasSpeech = hasSpeech;
         SampleRate = sampleRate;
         Channels = channels;
@@ -33,6 +39,16 @@ internal sealed class QueuedVoiceFrame : IDisposable {
     /// Gets the frame byte length.
     /// </summary>
     private int Length { get; }
+
+    /// <summary>
+    /// Gets the public transcription source kind for this frame.
+    /// </summary>
+    public TranscriptionSource Source { get; }
+
+    /// <summary>
+    /// Gets the structured source context for this frame.
+    /// </summary>
+    public TranscriptionSourceContext SourceContext { get; }
 
     /// <summary>
     /// Gets a value indicating whether the frame contained speech according to the upstream VAD.
@@ -65,7 +81,11 @@ internal sealed class QueuedVoiceFrame : IDisposable {
     public static bool TryCreate(VoiceFrameEventArgs eventArgs, out QueuedVoiceFrame? frame) {
         frame = null;
 
-        if (eventArgs.Source != VoiceFrameSource.LocalMicrophone || eventArgs.Pcm16Data.IsEmpty) {
+        if (eventArgs.Pcm16Data.IsEmpty) {
+            return false;
+        }
+
+        if (!TryMapSource(eventArgs, out var transcriptionSource, out var sourceContext)) {
             return false;
         }
 
@@ -75,6 +95,8 @@ internal sealed class QueuedVoiceFrame : IDisposable {
         frame = new QueuedVoiceFrame(
             buffer,
             length,
+            transcriptionSource,
+            sourceContext,
             eventArgs.HasSpeech,
             eventArgs.SampleRate,
             eventArgs.Channels,
@@ -82,6 +104,51 @@ internal sealed class QueuedVoiceFrame : IDisposable {
             DateTime.UtcNow
         );
         return true;
+    }
+
+    private static bool TryMapSource(
+        VoiceFrameEventArgs eventArgs,
+        out TranscriptionSource transcriptionSource,
+        out TranscriptionSourceContext sourceContext
+    ) {
+        switch (eventArgs.Source) {
+            case VoiceFrameSource.LocalMicrophone:
+                transcriptionSource = TranscriptionSource.LocalMicrophone;
+                sourceContext = new TranscriptionSourceContext(
+                    TranscriptionSourceKind.LocalMicrophone,
+                    "local-microphone",
+                    "LocalMicrophone",
+                    isLocal: true
+                );
+                return true;
+
+            case VoiceFrameSource.ClientReceived:
+                transcriptionSource = TranscriptionSource.ClientReceived;
+                sourceContext = new TranscriptionSourceContext(
+                    TranscriptionSourceKind.Remote,
+                    eventArgs.PlayerId.HasValue ? $"remote-player-{eventArgs.PlayerId.Value}" : "remote-client",
+                    eventArgs.PlayerId.HasValue ? $"RemotePlayer:{eventArgs.PlayerId.Value}" : "RemotePlayer",
+                    isLocal: false,
+                    speakerId: eventArgs.PlayerId?.ToString()
+                );
+                return true;
+
+            case VoiceFrameSource.ServerReceived:
+                transcriptionSource = TranscriptionSource.ServerReceived;
+                sourceContext = new TranscriptionSourceContext(
+                    TranscriptionSourceKind.Remote,
+                    eventArgs.PlayerId.HasValue ? $"server-player-{eventArgs.PlayerId.Value}" : "remote-server",
+                    eventArgs.PlayerId.HasValue ? $"ServerPlayer:{eventArgs.PlayerId.Value}" : "ServerReceived",
+                    isLocal: false,
+                    speakerId: eventArgs.PlayerId?.ToString()
+                );
+                return true;
+
+            default:
+                transcriptionSource = default;
+                sourceContext = null!;
+                return false;
+        }
     }
 
     /// <summary>

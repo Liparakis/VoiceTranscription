@@ -20,12 +20,16 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     public ActiveTranscriptSession(
         TranscriptSessionId sessionId,
         LogicalStreamId logicalStreamId,
+        TranscriptionSource source,
+        TranscriptionSourceContext sourceContext,
         string language,
         DateTime startedAtUtc,
         int maxAudioBytes
     ) {
         SessionId = sessionId;
         LogicalStreamId = logicalStreamId;
+        Source = source;
+        SourceContext = sourceContext;
         Language = language;
         StartedAtUtc = startedAtUtc;
         LastFrameAtUtc = startedAtUtc;
@@ -42,6 +46,16 @@ internal sealed class ActiveTranscriptSession : IDisposable {
     /// Gets the configured language tag.
     /// </summary>
     public string Language { get; }
+
+    /// <summary>
+    /// Gets the coarse transcription source for this logical stream.
+    /// </summary>
+    public TranscriptionSource Source { get; }
+
+    /// <summary>
+    /// Gets the structured source context for this logical stream.
+    /// </summary>
+    public TranscriptionSourceContext SourceContext { get; }
 
     /// <summary>
     /// Gets the stable logical stream identifier.
@@ -295,7 +309,10 @@ internal sealed class ActiveTranscriptSession : IDisposable {
         LatestPartialText = normalizedText;
         var sequence = _segments.Count + 1;
         _segments.Add(new TranscriptSegment(sequence, CurrentChunkIndex, text, isFinal: false, receivedAtUtc));
-        return new TranscriptPartialEvent(SessionId, LogicalStreamId, receivedAtUtc, text, normalizedText, sequence);
+        return new TranscriptPartialEvent(
+            CreateEventContext(receivedAtUtc),
+            new TranscriptTextContext(text, normalizedText, isFinal: false, CurrentChunkIndex, sequence)
+        );
     }
 
     /// <summary>
@@ -324,17 +341,15 @@ internal sealed class ActiveTranscriptSession : IDisposable {
         }
 
         return new TranscriptFinalEvent(
-            SessionId,
-            LogicalStreamId,
-            receivedAtUtc,
-            text,
-            normalizedText,
-            sequence,
-            CurrentChunkIndex,
+            CreateEventContext(receivedAtUtc),
+            new TranscriptTextContext(text, normalizedText, isFinal: true, CurrentChunkIndex, sequence),
             isChunkFinal,
             isStreamFinal
         );
     }
+
+    public TranscriptEventContext CreateEventContext(DateTime occurredAtUtc) =>
+        new(SessionId, LogicalStreamId, occurredAtUtc, Source, SourceContext);
 
     private void AppendToFinalText(string normalizedText) {
         if (string.IsNullOrWhiteSpace(normalizedText)) {
@@ -459,7 +474,8 @@ internal sealed class ActiveTranscriptSession : IDisposable {
             endedAtUtc,
             isActive,
             wasDiscarded,
-            TranscriptionSource.LocalMicrophone,
+            Source,
+            SourceContext,
             Language,
             FinalText,
             LatestPartialText,

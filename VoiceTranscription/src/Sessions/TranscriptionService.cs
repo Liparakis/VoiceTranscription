@@ -7,7 +7,6 @@ using VoiceTranscription.Api.Config;
 using VoiceTranscription.Api.Events;
 using VoiceTranscription.Api.Models;
 using VoiceTranscription.Api.Triggers;
-using VoiceTranscription.Harness.Interfaces;
 using VoiceTranscription.Sessions.Interfaces;
 using VoiceTranscription.Triggers;
 
@@ -20,7 +19,7 @@ internal sealed class TranscriptionService : ITranscriptionService {
     private readonly ManualLogSource _logger;
     private readonly PhraseTriggerRegistry _phraseTriggers;
     private readonly TranscriptHistoryStore _historyStore;
-    private ITranscriptionObserver[] _observers = [];
+    private ITranscriptObserver[] _observers = [];
     private TranscriptSessionSnapshot? _activeSession;
     private WorkerStatusSnapshot? _workerStatus;
 
@@ -50,14 +49,14 @@ internal sealed class TranscriptionService : ITranscriptionService {
     public WorkerStatusSnapshot? GetWorkerStatus() => Volatile.Read(ref _workerStatus);
 
     /// <inheritdoc />
-    public IDisposable Subscribe(ITranscriptionObserver observer) {
+    public IDisposable Subscribe(ITranscriptObserver observer) {
         if (observer == null) {
             throw new ArgumentNullException(nameof(observer));
         }
 
         while (true) {
             var current = Volatile.Read(ref _observers);
-            var updated = new ITranscriptionObserver[current.Length + 1];
+            var updated = new ITranscriptObserver[current.Length + 1];
             Array.Copy(current, updated, current.Length);
             updated[current.Length] = observer;
 
@@ -70,6 +69,10 @@ internal sealed class TranscriptionService : ITranscriptionService {
     /// <inheritdoc />
     public PhraseTriggerHandle RegisterPhraseTrigger(PhraseTriggerDefinition definition) =>
         _phraseTriggers.Register(definition);
+
+    /// <inheritdoc />
+    public IDisposable RegisterPhraseTrigger(PhraseTriggerDefinition definition, Action<PhraseMatchedEvent> callback) =>
+        _phraseTriggers.Register(definition, callback);
 
     /// <inheritdoc />
     public void UnregisterPhraseTrigger(PhraseTriggerHandle handle) => _phraseTriggers.Unregister(handle);
@@ -94,11 +97,11 @@ internal sealed class TranscriptionService : ITranscriptionService {
         Volatile.Write(ref _activeSession, snapshot);
         Dispatch(observer => observer.OnPartialResult(eventArgs));
         PublishPhraseMatches(
-            eventArgs.SessionId,
-            eventArgs.LogicalStreamId,
-            eventArgs.Text,
-            isFinal: false,
-            eventArgs.ReceivedAtUtc
+            eventArgs,
+            eventArgs.TextContext.Text,
+            eventArgs.TextContext.NormalizedText,
+            eventArgs.TextContext.ChunkIndex,
+            isFinal: eventArgs.TextContext.IsFinal
         );
     }
 
@@ -109,11 +112,11 @@ internal sealed class TranscriptionService : ITranscriptionService {
         Volatile.Write(ref _activeSession, snapshot);
         Dispatch(observer => observer.OnFinalResult(eventArgs));
         PublishPhraseMatches(
-            eventArgs.SessionId,
-            eventArgs.LogicalStreamId,
-            eventArgs.Text,
-            isFinal: true,
-            eventArgs.ReceivedAtUtc
+            eventArgs,
+            eventArgs.TextContext.Text,
+            eventArgs.TextContext.NormalizedText,
+            eventArgs.TextContext.ChunkIndex,
+            isFinal: eventArgs.TextContext.IsFinal
         );
     }
 
@@ -155,7 +158,7 @@ internal sealed class TranscriptionService : ITranscriptionService {
         Volatile.Write(ref _activeSession, snapshot);
     }
 
-    private void Unsubscribe(ITranscriptionObserver observer) {
+    private void Unsubscribe(ITranscriptObserver observer) {
         while (true) {
             var current = Volatile.Read(ref _observers);
             var index = Array.IndexOf(current, observer);
@@ -163,7 +166,7 @@ internal sealed class TranscriptionService : ITranscriptionService {
                 return;
             }
 
-            var updated = new ITranscriptionObserver[current.Length - 1];
+            var updated = new ITranscriptObserver[current.Length - 1];
             if (index > 0) {
                 Array.Copy(current, 0, updated, 0, index);
             }
@@ -179,20 +182,26 @@ internal sealed class TranscriptionService : ITranscriptionService {
     }
 
     private void PublishPhraseMatches(
-        TranscriptSessionId sessionId,
-        LogicalStreamId logicalStreamId,
+        TranscriptSessionEvent eventArgs,
         string text,
-        bool isFinal,
-        DateTime occurredAtUtc
+        string normalizedText,
+        int chunkIndex,
+        bool isFinal
     ) {
-        var matches = _phraseTriggers.Evaluate(sessionId, logicalStreamId, text, isFinal, occurredAtUtc);
+        var matches = _phraseTriggers.Evaluate(
+            eventArgs.Context,
+            text,
+            normalizedText,
+            chunkIndex,
+            isFinal
+        );
         foreach (var match in matches) {
             var match1 = match;
             Dispatch(observer => observer.OnPhraseMatched(match1));
         }
     }
 
-    private void Dispatch(Action<ITranscriptionObserver> callback) {
+    private void Dispatch(Action<ITranscriptObserver> callback) {
         var observers = Volatile.Read(ref _observers);
         foreach (var t in observers) {
             try {

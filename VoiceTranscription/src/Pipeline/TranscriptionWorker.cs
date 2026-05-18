@@ -176,7 +176,7 @@ internal sealed class TranscriptionWorker : IDisposable {
                 return;
             }
 
-            session = CreateSession(frame.ReceivedAtUtc, frame.SampleRate, frame.Channels);
+            session = CreateSession(frame, frame.ReceivedAtUtc, frame.SampleRate, frame.Channels);
             _activeSession = session;
         }
 
@@ -199,13 +199,7 @@ internal sealed class TranscriptionWorker : IDisposable {
 
         if (session.ShouldPublishStart(_config.MinSpeechFramesBeforeSession)) {
             session.PublishStart();
-            var startedEvent = new TranscriptSessionStartedEvent(
-                session.SessionId,
-                session.LogicalStreamId,
-                frame.ReceivedAtUtc,
-                TranscriptionSource.LocalMicrophone,
-                session.Language
-            );
+            var startedEvent = new TranscriptSessionStartedEvent(session.CreateEventContext(frame.ReceivedAtUtc), session.Language);
             _service.PublishSessionStarted(
                 startedEvent,
                 session.CreateSnapshot(isActive: true, wasDiscarded: false, endedAtUtc: null)
@@ -240,12 +234,19 @@ internal sealed class TranscriptionWorker : IDisposable {
         }
     }
 
-    private ActiveTranscriptSession CreateSession(DateTime startedAtUtc, int sampleRate, byte channels) {
+    private ActiveTranscriptSession CreateSession(
+        QueuedVoiceFrame frame,
+        DateTime startedAtUtc,
+        int sampleRate,
+        byte channels
+    ) {
         ResetSessionSchedulingState();
         var maxAudioBytes = sampleRate * channels * 2 * _config.MaxUtteranceMs / 1000;
         return new ActiveTranscriptSession(
             new TranscriptSessionId(Interlocked.Increment(ref _nextSessionId)),
             new LogicalStreamId(Interlocked.Increment(ref _nextLogicalStreamId)),
+            frame.Source,
+            frame.SourceContext,
             _config.Language,
             startedAtUtc,
             maxAudioBytes
@@ -264,16 +265,12 @@ internal sealed class TranscriptionWorker : IDisposable {
 
     private UtteranceClass ClassifyUtterance(ActiveTranscriptSession session) {
         var speechDurationMs = session.SpeechDurationMs;
-        UtteranceClass utteranceClass;
-        if (speechDurationMs < ShortSpeechThresholdMs) {
-            utteranceClass = UtteranceClass.Short;
-        } else if (speechDurationMs < MediumSpeechThresholdMs) {
-            utteranceClass = UtteranceClass.Interactive;
-        } else if (speechDurationMs < StreamingSpeechThresholdMs) {
-            utteranceClass = UtteranceClass.Budgeted;
-        } else {
-            utteranceClass = UtteranceClass.Streaming;
-        }
+        var utteranceClass = speechDurationMs switch {
+            < ShortSpeechThresholdMs => UtteranceClass.Short,
+            < MediumSpeechThresholdMs => UtteranceClass.Interactive,
+            < StreamingSpeechThresholdMs => UtteranceClass.Budgeted,
+            _ => UtteranceClass.Streaming
+        };
 
         if (utteranceClass == UtteranceClass.Interactive &&
             _partialDiagnostics.CadenceSkips >= MediumCadencePromotionSkips) {
@@ -627,9 +624,7 @@ internal sealed class TranscriptionWorker : IDisposable {
                 isActive: false, wasDiscarded: wasDiscarded, endedAtUtc: completedAtUtc
             );
             var endedEvent = new TranscriptSessionEndedEvent(
-                session.SessionId,
-                session.LogicalStreamId,
-                completedAtUtc,
+                session.CreateEventContext(completedAtUtc),
                 session.FinalText,
                 wasDiscarded
             );
