@@ -29,7 +29,8 @@ public sealed class TranscriptionConfig {
         int partialEmitIntervalMs,
         int maxHistorySessions,
         int minSpeechFramesBeforeSession,
-        int maxQueuedFrames
+        int maxQueuedFrames,
+        bool enableSchedulingDiagnostics
     ) {
         Enabled = enabled;
         EnablePartialResults = enablePartialResults;
@@ -51,6 +52,7 @@ public sealed class TranscriptionConfig {
         MaxHistorySessions = maxHistorySessions;
         MinSpeechFramesBeforeSession = minSpeechFramesBeforeSession;
         MaxQueuedFrames = maxQueuedFrames;
+        EnableSchedulingDiagnostics = enableSchedulingDiagnostics;
     }
 
     /// <summary>
@@ -152,4 +154,9 @@ public sealed class TranscriptionConfig {
     /// Gets the maximum number of queued frames before new frames are dropped.
     /// </summary>
     public int MaxQueuedFrames { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether detailed scheduling diagnostics are enabled.
+    /// </summary>
+    public bool EnableSchedulingDiagnostics { get; }
 }

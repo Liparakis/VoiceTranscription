@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using BepInEx.Logging;
-using VoiceTranscription.Api;
 using VoiceTranscription.Api.Config;
 using VoiceTranscription.Api.Events;
 using VoiceTranscription.Api.Identifiers;
@@ -354,15 +353,17 @@ internal sealed class TranscriptionWorker : IDisposable {
 
         _currentChunkPartialSent++;
         _partialDiagnostics.PartialSent++;
-        _logger.LogDebug(
-            $"[Scheduling] partial send session={session.SessionId} stream={session.LogicalStreamId} " +
-            $"chunk={session.CurrentChunkIndex} class={utteranceClass} " +
-            $"attempt={_partialDiagnostics.PartialAttempts} sent={_partialDiagnostics.PartialSent} " +
-            $"bufferedMs={bufferedAudioDurationMs} freshBufferedMs={freshChunkAudioDurationMs} " +
-            $"windowMs={partialWindowDurationMs} chunkPcmBytes={session.CurrentChunkAudioBytes} " +
-            $"overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} " +
-            $"cooldownMs={adaptiveInterval.TotalMilliseconds:F0} pcmBytes={partialAudio.Length}"
-        );
+        if (_config.EnableSchedulingDiagnostics) {
+            _logger.LogDebug(
+                $"[Scheduling] partial send session={session.SessionId} stream={session.LogicalStreamId} " +
+                $"chunk={session.CurrentChunkIndex} class={utteranceClass} " +
+                $"attempt={_partialDiagnostics.PartialAttempts} sent={_partialDiagnostics.PartialSent} " +
+                $"bufferedMs={bufferedAudioDurationMs} freshBufferedMs={freshChunkAudioDurationMs} " +
+                $"windowMs={partialWindowDurationMs} chunkPcmBytes={session.CurrentChunkAudioBytes} " +
+                $"overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} " +
+                $"cooldownMs={adaptiveInterval.TotalMilliseconds:F0} pcmBytes={partialAudio.Length}"
+            );
+        }
 
         var partialStopwatch = Stopwatch.StartNew();
         var partialText = await _provider.TranscribePartialAsync(
@@ -468,15 +469,17 @@ internal sealed class TranscriptionWorker : IDisposable {
             _enteredYapMode = true;
         }
 
-        _logger.LogDebug(
-            $"[Scheduling] class change session={session.SessionId} stream={session.LogicalStreamId} " +
-            $"chunk={session.CurrentChunkIndex} class={utteranceClass} speechMs={session.SpeechDurationMs} " +
-            $"chunkSpeechMs={session.CurrentChunkSpeechDurationMs} bufferedMs={session.GetBufferedAudioDurationMs()} "
-            +
-            $"chunkPcmBytes={session.CurrentChunkAudioBytes} overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} "
-            +
-            $"streamPcmBytes={session.StreamAudioBytes}"
-        );
+        if (_config.EnableSchedulingDiagnostics) {
+            _logger.LogDebug(
+                $"[Scheduling] class change session={session.SessionId} stream={session.LogicalStreamId} " +
+                $"chunk={session.CurrentChunkIndex} class={utteranceClass} speechMs={session.SpeechDurationMs} " +
+                $"chunkSpeechMs={session.CurrentChunkSpeechDurationMs} bufferedMs={session.GetBufferedAudioDurationMs()} "
+                +
+                $"chunkPcmBytes={session.CurrentChunkAudioBytes} overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} "
+                +
+                $"streamPcmBytes={session.StreamAudioBytes}"
+            );
+        }
     }
 
     private static bool ShouldRolloverChunk(
@@ -506,13 +509,15 @@ internal sealed class TranscriptionWorker : IDisposable {
         var chunkAudioBytes = session.CurrentChunkAudioBytes;
         var overlapBytes = GetRolloverOverlapBytes(session);
         var rolloverReason = utteranceClass == UtteranceClass.Streaming ? "streamingBudget" : "budgetedBudget";
-        _logger.LogDebug(
-            $"[Scheduling] rollover start session={session.SessionId} stream={session.LogicalStreamId} " +
-            $"chunk={chunkIndex} chunkDurationMs={chunkDurationMs} " +
-            $"chunkSpeechMs={session.CurrentChunkSpeechDurationMs} " +
-            $"chunkPcmBytes={chunkAudioBytes} streamPcmBytes={session.StreamAudioBytes} " +
-            $"class={utteranceClass} reason={rolloverReason} overlapPcmBytes={overlapBytes.Length}"
-        );
+        if (_config.EnableSchedulingDiagnostics) {
+            _logger.LogDebug(
+                $"[Scheduling] rollover start session={session.SessionId} stream={session.LogicalStreamId} " +
+                $"chunk={chunkIndex} chunkDurationMs={chunkDurationMs} " +
+                $"chunkSpeechMs={session.CurrentChunkSpeechDurationMs} " +
+                $"chunkPcmBytes={chunkAudioBytes} streamPcmBytes={session.StreamAudioBytes} " +
+                $"class={utteranceClass} reason={rolloverReason} overlapPcmBytes={overlapBytes.Length}"
+            );
+        }
 
         var chunkStopwatch = Stopwatch.StartNew();
         var finalText = await _provider.TranscribeFinalAsync(
@@ -541,13 +546,15 @@ internal sealed class TranscriptionWorker : IDisposable {
         }
 
         _rolloverChunkCount++;
-        _logger.LogDebug(
-            $"[Scheduling] rollover final session={session.SessionId} stream={session.LogicalStreamId} " +
-            $"chunk={chunkIndex} elapsedMs={chunkStopwatch.Elapsed.TotalMilliseconds:F0} " +
-            $"chunkPcmBytes={chunkAudioBytes} " +
-            $"textBytes={finalText?.Length ?? 0} class={utteranceClass} reason={rolloverReason} " +
-            $"published={(finalEvent != null).ToString().ToLowerInvariant()}"
-        );
+        if (_config.EnableSchedulingDiagnostics) {
+            _logger.LogDebug(
+                $"[Scheduling] rollover final session={session.SessionId} stream={session.LogicalStreamId} " +
+                $"chunk={chunkIndex} elapsedMs={chunkStopwatch.Elapsed.TotalMilliseconds:F0} " +
+                $"chunkPcmBytes={chunkAudioBytes} " +
+                $"textBytes={finalText?.Length ?? 0} class={utteranceClass} reason={rolloverReason} " +
+                $"published={(finalEvent != null).ToString().ToLowerInvariant()}"
+            );
+        }
 
         session.BeginNextChunk(completedAtUtc, overlapBytes.Span);
         _currentChunkPartialSent = 0;
@@ -572,14 +579,16 @@ internal sealed class TranscriptionWorker : IDisposable {
             var partialNoopCount = _partialDiagnostics.PartialNoops;
             var isChunkFinal = _enteredYapMode || session.FinalizedChunkCount > 0;
 
-            _logger.LogDebug(
-                $"[Scheduling] final send session={session.SessionId} stream={session.LogicalStreamId} " +
-                $"chunk={session.CurrentChunkIndex} class={utteranceClass} " +
-                $"audioBytes={session.GetAudio().Length} streamPcmBytes={session.StreamAudioBytes} " +
-                $"sampleRate={session.SampleRate} channels={session.Channels} " +
-                $"partialAttempts={partialAttemptCount} partialSent={partialSentCount} " +
-                $"cadenceSkips={_partialDiagnostics.CadenceSkips} staleSkips={_partialDiagnostics.StaleSkips}"
-            );
+            if (_config.EnableSchedulingDiagnostics) {
+                _logger.LogDebug(
+                    $"[Scheduling] final send session={session.SessionId} stream={session.LogicalStreamId} " +
+                    $"chunk={session.CurrentChunkIndex} class={utteranceClass} " +
+                    $"audioBytes={session.GetAudio().Length} streamPcmBytes={session.StreamAudioBytes} " +
+                    $"sampleRate={session.SampleRate} channels={session.Channels} " +
+                    $"partialAttempts={partialAttemptCount} partialSent={partialSentCount} " +
+                    $"cadenceSkips={_partialDiagnostics.CadenceSkips} staleSkips={_partialDiagnostics.StaleSkips}"
+                );
+            }
 
             var finalStopwatch = Stopwatch.StartNew();
             var finalText = await _provider.TranscribeFinalAsync(
@@ -609,14 +618,16 @@ internal sealed class TranscriptionWorker : IDisposable {
                 );
             }
 
-            _logger.LogDebug(
-                $"[Scheduling] final complete session={session.SessionId} stream={session.LogicalStreamId} " +
-                $"chunk={session.CurrentChunkIndex} elapsedMs={finalStopwatch.Elapsed.TotalMilliseconds:F0} " +
-                $"chunkPcmBytes={session.CurrentChunkAudioBytes} textBytes={finalText?.Length ?? 0} " +
-                $"partialAttempts={partialAttemptCount} " +
-                $"partialSent={partialSentCount} partialPublished={partialPublishedCount} " +
-                $"partialNoops={partialNoopCount}"
-            );
+            if (_config.EnableSchedulingDiagnostics) {
+                _logger.LogDebug(
+                    $"[Scheduling] final complete session={session.SessionId} stream={session.LogicalStreamId} " +
+                    $"chunk={session.CurrentChunkIndex} elapsedMs={finalStopwatch.Elapsed.TotalMilliseconds:F0} " +
+                    $"chunkPcmBytes={session.CurrentChunkAudioBytes} textBytes={finalText?.Length ?? 0} " +
+                    $"partialAttempts={partialAttemptCount} " +
+                    $"partialSent={partialSentCount} partialPublished={partialPublishedCount} " +
+                    $"partialNoops={partialNoopCount}"
+                );
+            }
 
             LogStreamSummary(session, utteranceClass);
 
@@ -651,22 +662,24 @@ internal sealed class TranscriptionWorker : IDisposable {
 
         var policy = GetPolicyFor(utteranceClass);
         var partialMinAudioMs = policy.PartialMinAudioMs > 0 ? policy.PartialMinAudioMs : _config.PartialMinAudioMs;
-        _logger.LogDebug(
-            $"[Scheduling] partial diagnostics: no partial attempts before finalization " +
-            $"session={session.SessionId} stream={session.LogicalStreamId} class={utteranceClass} " +
-            $"enablePartialResults={_config.EnablePartialResults.ToString().ToLowerInvariant()} " +
-            $"hasPublishedStart={session.HasPublishedStart.ToString().ToLowerInvariant()} " +
-            $"speechFrames={session.SpeechFrameCount} " +
-            $"bufferedMs={session.GetBufferedAudioDurationMs()} freshBufferedMs={session.GetFreshChunkAudioDurationMs()} " +
-            $"chunkPcmBytes={session.CurrentChunkAudioBytes} overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} " +
-            $"streamPcmBytes={session.StreamAudioBytes} " +
-            $"partialMinAudioMs={partialMinAudioMs} " +
-            $"partialEmitIntervalMs={_config.PartialEmitIntervalMs} " +
-            $"silenceFinalizeMs={_config.SilenceFinalizeMs} " +
-            $"minSpeechFramesBeforeSession={_config.MinSpeechFramesBeforeSession} " +
-            $"finalizeReason={finalizeReason} " +
-            $"skips={{disabled={_partialDiagnostics.DisabledSkips},notPublished={_partialDiagnostics.NotPublishedSkips},noSpeech={_partialDiagnostics.NoSpeechSkips},minAudio={_partialDiagnostics.MinAudioSkips},cadence={_partialDiagnostics.CadenceSkips},stale={_partialDiagnostics.StaleSkips},other={_partialDiagnostics.OtherSkips}}}"
-        );
+        if (_config.EnableSchedulingDiagnostics) {
+            _logger.LogDebug(
+                $"[Scheduling] partial diagnostics: no partial attempts before finalization " +
+                $"session={session.SessionId} stream={session.LogicalStreamId} class={utteranceClass} " +
+                $"enablePartialResults={_config.EnablePartialResults.ToString().ToLowerInvariant()} " +
+                $"hasPublishedStart={session.HasPublishedStart.ToString().ToLowerInvariant()} " +
+                $"speechFrames={session.SpeechFrameCount} " +
+                $"bufferedMs={session.GetBufferedAudioDurationMs()} freshBufferedMs={session.GetFreshChunkAudioDurationMs()} " +
+                $"chunkPcmBytes={session.CurrentChunkAudioBytes} overlapPcmBytes={session.CurrentChunkOverlapAudioBytes} " +
+                $"streamPcmBytes={session.StreamAudioBytes} " +
+                $"partialMinAudioMs={partialMinAudioMs} " +
+                $"partialEmitIntervalMs={_config.PartialEmitIntervalMs} " +
+                $"silenceFinalizeMs={_config.SilenceFinalizeMs} " +
+                $"minSpeechFramesBeforeSession={_config.MinSpeechFramesBeforeSession} " +
+                $"finalizeReason={finalizeReason} " +
+                $"skips={{disabled={_partialDiagnostics.DisabledSkips},notPublished={_partialDiagnostics.NotPublishedSkips},noSpeech={_partialDiagnostics.NoSpeechSkips},minAudio={_partialDiagnostics.MinAudioSkips},cadence={_partialDiagnostics.CadenceSkips},stale={_partialDiagnostics.StaleSkips},other={_partialDiagnostics.OtherSkips}}}"
+            );
+        }
     }
 
     private void LogStreamSummary(ActiveTranscriptSession session, UtteranceClass utteranceClass) {
@@ -678,14 +691,16 @@ internal sealed class TranscriptionWorker : IDisposable {
             : "[" + string.Join(",", _chunkFinalAudioBytes) + "]";
         var summaryLabel = _enteredYapMode ? "streaming summary" : "stream summary";
 
-        _logger.LogDebug(
-            $"[Scheduling] {summaryLabel} session={session.SessionId} stream={session.LogicalStreamId} " +
-            $"finalClass={utteranceClass} " +
-            $"rolloverChunks={_rolloverChunkCount} finalizedChunks={session.FinalizedChunkCount} " +
-            $"partialSent={_partialDiagnostics.PartialSent} partialPublished={_partialDiagnostics.PartialPublished} " +
-            $"chunkFinalElapsedMs={latencyValues} chunkFinalPcmBytes={chunkAudioValues} " +
-            $"totalSpeechMs={session.SpeechDurationMs} totalElapsedMs={session.GetStreamElapsedMs()} " +
-            $"streamPcmBytes={session.StreamAudioBytes} overlapMs={RolloverOverlapMs}"
-        );
+        if (_config.EnableSchedulingDiagnostics) {
+            _logger.LogDebug(
+                $"[Scheduling] {summaryLabel} session={session.SessionId} stream={session.LogicalStreamId} " +
+                $"finalClass={utteranceClass} " +
+                $"rolloverChunks={_rolloverChunkCount} finalizedChunks={session.FinalizedChunkCount} " +
+                $"partialSent={_partialDiagnostics.PartialSent} partialPublished={_partialDiagnostics.PartialPublished} " +
+                $"chunkFinalElapsedMs={latencyValues} chunkFinalPcmBytes={chunkAudioValues} " +
+                $"totalSpeechMs={session.SpeechDurationMs} totalElapsedMs={session.GetStreamElapsedMs()} " +
+                $"streamPcmBytes={session.StreamAudioBytes} overlapMs={RolloverOverlapMs}"
+            );
+        }
     }
 }

@@ -6,6 +6,10 @@ namespace VoiceTranscription.Configuration;
 internal sealed class UiEditableTranscriptionSettings {
     public bool Enabled { get; set; }
 
+    public bool EnableConsoleHarness { get; set; }
+
+    public bool EnableSchedulingDiagnostics { get; set; }
+
     public bool EnablePartialResults { get; set; }
 
     public string Language { get; set; } = "en-US";

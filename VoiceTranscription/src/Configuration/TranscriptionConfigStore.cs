@@ -1,5 +1,4 @@
 using BepInEx.Configuration;
-using VoiceTranscription.Api;
 using VoiceTranscription.Api.Config;
 using VoiceTranscription.Api.Enums;
 using VoiceTranscription.ModelManagement;
@@ -15,6 +14,8 @@ internal sealed class TranscriptionConfigStore {
 
     private readonly ConfigFile _configFile;
     private readonly ConfigEntry<bool> _enabled;
+    private readonly ConfigEntry<bool> _enableConsoleHarness;
+    private readonly ConfigEntry<bool> _enableSchedulingDiagnostics;
     private readonly ConfigEntry<bool> _enablePartialResults;
     private readonly ConfigEntry<string> _language;
     private readonly ConfigEntry<TranscriptionModelPreset> _modelPreset;
@@ -38,6 +39,14 @@ internal sealed class TranscriptionConfigStore {
     public TranscriptionConfigStore(ConfigFile configFile) {
         _configFile = configFile;
         _enabled = configFile.Bind("General", "Enabled", true, "Whether local microphone transcription is enabled.");
+        _enableConsoleHarness = configFile.Bind(
+            "Debug", "EnableConsoleHarness", false,
+            "Whether the built-in console transcription harness is active. This logs all transcription activities to the BepInEx console."
+        );
+        _enableSchedulingDiagnostics = configFile.Bind(
+            "Debug", "EnableSchedulingDiagnostics", false,
+            "Whether to log detailed scheduling diagnostics in the background worker."
+        );
         _enablePartialResults = configFile.Bind(
             "General", "EnablePartialResults", true,
             "Whether to attempt partial transcript updates during an active utterance. Partials now use a bounded rolling window to keep CPU and latency under better control than full-utterance retries."
@@ -116,6 +125,8 @@ internal sealed class TranscriptionConfigStore {
         );
     }
 
+    public bool EnableConsoleHarness => _enableConsoleHarness.Value;
+
     public TranscriptionConfig CreateSnapshot() {
         var effectivePreset = ResolveEffectivePreset(_modelPreset.Value, _modelPath.Value);
         return new TranscriptionConfig(
@@ -138,13 +149,16 @@ internal sealed class TranscriptionConfigStore {
             _partialEmitIntervalMs.Value,
             _maxHistorySessions.Value,
             _minSpeechFrames.Value,
-            _maxQueuedFrames.Value
+            _maxQueuedFrames.Value,
+            _enableSchedulingDiagnostics.Value
         );
     }
 
     public UiEditableTranscriptionSettings GetUiEditableSettings() {
         return new UiEditableTranscriptionSettings {
             Enabled = _enabled.Value,
+            EnableConsoleHarness = _enableConsoleHarness.Value,
+            EnableSchedulingDiagnostics = _enableSchedulingDiagnostics.Value,
             EnablePartialResults = _enablePartialResults.Value,
             Language = _language.Value,
             FallbackToCpu = _fallbackToCpu.Value,
@@ -166,6 +180,8 @@ internal sealed class TranscriptionConfigStore {
 
     public void SaveUiEditableSettings(UiEditableTranscriptionSettings settings) {
         _enabled.Value = settings.Enabled;
+        _enableConsoleHarness.Value = settings.EnableConsoleHarness;
+        _enableSchedulingDiagnostics.Value = settings.EnableSchedulingDiagnostics;
         _enablePartialResults.Value = settings.EnablePartialResults;
         _language.Value = string.IsNullOrWhiteSpace(settings.Language) ? "en-US" : settings.Language.Trim();
         _fallbackToCpu.Value = settings.FallbackToCpu;

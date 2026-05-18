@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using BepInEx.Logging;
 using UnityEngine;
-using VoiceTranscription.Api;
 using VoiceTranscription.Api.Enums;
-using VoiceTranscription.Api.Models;
 using VoiceTranscription.Api.Models.Worker;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.ModelManagement;
@@ -588,6 +586,19 @@ internal sealed class TranscriptionDebugPanel : IDisposable {
                     _editableSettings.Enabled = DrawToggle(
                         _editableSettings.Enabled, "Enable transcription",
                         "Allow the worker to accept transcription requests."
+                    );
+
+                    var modRestartColor = new Color(0.95f, 0.38f, 0.38f);
+                    _editableSettings.EnableConsoleHarness = DrawToggle(
+                        _editableSettings.EnableConsoleHarness, "Enable console harness",
+                        "Whether the console transcription harness is active (logs activities to BepInEx console).",
+                        modRestartColor
+                    );
+
+                    _editableSettings.EnableSchedulingDiagnostics = DrawToggle(
+                        _editableSettings.EnableSchedulingDiagnostics, "Enable scheduling diagnostics",
+                        "Whether to log detailed scheduling diagnostics to the background worker console log.",
+                        modRestartColor
                     );
 
                     var lang = _editableSettings.Language;

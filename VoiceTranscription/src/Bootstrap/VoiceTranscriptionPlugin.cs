@@ -1,6 +1,5 @@
 using System;
 using BepInEx;
-using VoiceTranscription.Api;
 using VoiceTranscription.Api.Services;
 using VoiceTranscription.Configuration;
 using VoiceTranscription.Harness;
@@ -60,7 +59,9 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin {
         _subscription = subscription;
         VoiceTranscriptionServices.Current = service;
         _controlSurface = new TranscriptionControlSurface(provider, modelManager, configStore);
-        _harnessSubscription = service.Subscribe(new ConsoleTranscriptionHarness(Logger));
+        if (configStore.EnableConsoleHarness) {
+            _harnessSubscription = service.Subscribe(new ConsoleTranscriptionHarness(Logger));
+        }
 
         try {
             _debugPanel = new TranscriptionDebugPanel(_controlSurface, Logger);
@@ -75,9 +76,11 @@ public sealed class VoiceTranscriptionPlugin : BaseUnityPlugin {
                 ? "Voice transcription initialized."
                 : $"Voice transcription initialized without an available provider: {provider.UnavailableReason}"
         );
-        Logger.LogInfo(
-            "Console transcription harness is active. Speak into SSMP voice chat and watch the BepInEx console."
-        );
+        if (configStore.EnableConsoleHarness) {
+            Logger.LogInfo(
+                "Console transcription harness is active. Speak into SSMP voice chat and watch the BepInEx console."
+            );
+        }
     }
 
     private void OnDestroy() {
