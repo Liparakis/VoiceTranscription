@@ -4,7 +4,6 @@
 ![Language: C# / C++20](https://img.shields.io/badge/language-C%23%20%2F%20C%2B%2B20-239120)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4)
 ![Runtime: BepInEx + SSMP VoiceChat](https://img.shields.io/badge/runtime-BepInEx%20%2B%20SSMP%20VoiceChat-6E6E6E)
-![Transport: Named pipe IPC](https://img.shields.io/badge/transport-named%20pipe-555555)
 
 VoiceTranscription is a Windows-only BepInEx plugin plus a native `whisper.cpp` worker for live voice transcription. The current adapter reads SSMP Voice Chat frames, but the pipeline itself is shaped around owned PCM16 audio frames and source metadata, so another adapter can fit if it can supply the same data.
 
@@ -171,10 +170,10 @@ A few example plugins are included in `Examples/`.
 
 ## Where do I learn more?
 
-- `docs/Architecture.md` â€” component boundaries, flow, and worker boundary.
-- `docs/API.md` â€” public API reference and usage examples.
-- `docs/Configuration.md` â€” configuration groups, defaults, and model catalog.
-- `Examples/` â€” reference implementations for observers and phrase routing.
+- `docs/Architecture.md` component boundaries, flow, and worker boundary.
+- `docs/API.md` public API reference and usage examples.
+- `docs/Configuration.md` configuration groups, defaults, and model catalog.
+- `Examples/`  reference implementations for observers and phrase routing.
 
 ## Troubleshooting
 
@@ -225,9 +224,3 @@ Contributions should keep the current architecture intact:
 - prefer small, reviewable changes.
 
 If you add new public surface area, include a short example in `Examples/` or the relevant `docs/` page.
-
-## License
-
-This repository uses the custom source-available `LICENSE` in the repository root. It allows use, modification, and redistribution, but it does not allow resale.
-
-No warranty is provided.
